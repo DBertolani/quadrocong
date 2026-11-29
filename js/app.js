@@ -28,7 +28,7 @@ function fieldLabel(i,key){
  const f=FIELDS[i.categoria].find(x=>x[0]===key);return f?f[1]:key;
 }
 function groupTitle(i){return fieldType(i)==="carrinho"?"Testemunho Público — Carrinhos":"Arranjos de Campo";}
-function cardText(i){const d=i.detalhes||{};const p=[CATEGORIES[i.categoria],i.categoria==="campo"?groupTitle(i):"",dateText(i.data_evento),i.hora_evento?(i.categoria==="campo"&&fieldType(i)==="carrinho"?"Horário / Turno: ":"")+i.hora_evento:"",i.titulo];Object.entries(d).forEach(([k,v])=>{if(v&&k!=="tipo_campo")p.push(fieldLabel(i,k)+": "+v);});if(i.observacao)p.push(i.observacao);return p.filter(Boolean).join("\\n");}
+function cardText(i){const d=i.detalhes||{};const p=[CATEGORIES[i.categoria],i.categoria==="campo"?groupTitle(i):"",dateText(i.data_evento),i.hora_evento?(i.categoria==="campo"&&fieldType(i)==="carrinho"?"Horário / Turno: ":"")+i.hora_evento:"",i.titulo];Object.entries(d).forEach(([k,v])=>{if(v&&k!=="tipo_campo")p.push(fieldLabel(i,k)+": "+v);});if(i.observacao)p.push(i.observacao);return p.filter(Boolean).join("\n");}
 function seal(date,id){if(date===today())return '<span class="date-seal">HOJE</span>';const next=items.filter(x=>x.categoria===activeCategory&&x.data_evento>today()).sort((a,b)=>a.data_evento.localeCompare(b.data_evento))[0];if(next&&next.id===id)return '<span class="date-seal next">PRÓXIMO</span>';return "";}
 function renderCard(i){
  const d=i.detalhes||{},mechanical=i.categoria==="designacoes_mecanicas";

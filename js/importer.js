@@ -255,7 +255,8 @@ function detectMechanicalGrid(canvas){
  const vLines=groupProjection(vCandidates,5);
  if(vLines.length<4)return null;
  const rows=[];
- for(let i=0;i<hLines.length-1;i++)if(hLines[i+1]-hLines[i]>=25)rows.push([hLines[i],hLines[i+1]]);
+ // A primeira linha horizontal pertence ao banner; a tabela começa na segunda.
+ for(let i=1;i<hLines.length-1;i++)if(hLines[i+1]-hLines[i]>=25)rows.push([hLines[i],hLines[i+1]]);
  const cols=[];
  for(let j=0;j<vLines.length-1;j++)if(vLines[j+1]-vLines[j]>=25)cols.push([vLines[j],vLines[j+1]]);
  return rows.length>=2&&cols.length>=4?{rows,cols,hLines,vLines}:null;

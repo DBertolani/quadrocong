@@ -1,7 +1,7 @@
 import { SUPABASE_URL, SUPABASE_ANON_KEY, APP_CONFIG } from "./config.js";
 const CATEGORIES=APP_CONFIG.categorias;
 const FIELDS={
- campo:[["dirigente","Dirigente","fa-user"],["local_saida","Local de saída","fa-location-dot"],["publicadores_dupla","Publicadores / Dupla","fa-people-group"],["ponto_carrinho","Ponto / Local do Carrinho","fa-location-dot"],["observacao","Observação","fa-note-sticky"]],
+ campo:[["dirigente","Dirigente","fa-user"],["local_saida","Local de saída","fa-location-dot"],["territorio","Território","fa-map"],["publicadores_dupla","Publicadores / Dupla","fa-people-group"],["ponto_carrinho","Ponto / Local do Carrinho","fa-location-dot"],["observacao","Observação","fa-note-sticky"]],
  reuniao_meio_semana:[["presidente","Presidente","fa-user-tie"],["tesouros","Tesouros","fa-gem"],["ministerio","Ministério","fa-book-open"],["vida_crista","Vida Cristã","fa-heart"],["estudo_dirigente","Estudo bíblico — Dirigente","fa-user"],["estudo_leitor","Estudo bíblico — Leitor","fa-book"]],
  fim_de_semana:[["presidente","Presidente","fa-user-tie"],["orador","Orador","fa-microphone"],["congregacao_orador","Congregação do orador","fa-people-group"],["tema","Tema","fa-comment"],["sentinela_dirigente","A Sentinela — Dirigente","fa-user"],["sentinela_leitor","A Sentinela — Leitor","fa-book-open"]],
  designacoes_mecanicas:[["presidencia","Presidência","fa-user-tie"],["suporte_video","Suporte de Vídeo / JW Library","fa-video"],["indicador_auditorio","Indicador — Auditório","fa-door-open"],["indicador_entrada","Indicador — Entrada","fa-right-to-bracket"],["camera","Câmera","fa-camera"],["extras","Extras (Microfone / Som)","fa-volume-high"]],
@@ -19,6 +19,16 @@ function loading(v){$("#loading-state").hidden=!v;}
 function getCode(){return new URLSearchParams(location.search).get("c")?.trim().toLowerCase()||localStorage.getItem("quadrocong_codigo")||"";}
 function showEntry(){$("#entry-screen").hidden=false;$("#public-screen").hidden=true;loading(false);}
 function cardText(i){const d=i.detalhes||{};const p=[CATEGORIES[i.categoria],dateText(i.data_evento),i.hora_evento,i.titulo];Object.entries(d).forEach(([k,v])=>{if(v){const f=FIELDS[i.categoria].find(x=>x[0]===k);p.push((f?f[1]:k)+": "+v);}});if(i.observacao)p.push(i.observacao);return p.filter(Boolean).join("\n");}
+function fieldType(i){return i.categoria==="campo"&&i.detalhes?.tipo_campo==="carrinho"?"carrinho":"campo";}
+function fieldLabel(i,key){
+ if(i.categoria==="campo"&&fieldType(i)==="carrinho"){
+  const labels={dirigente:"Publicadores / Dupla",publicadores_dupla:"Publicadores / Dupla",local_saida:"Ponto / Local do Carrinho",ponto_carrinho:"Ponto / Local do Carrinho"};
+  if(labels[key])return labels[key];
+ }
+ const f=FIELDS[i.categoria].find(x=>x[0]===key);return f?f[1]:key;
+}
+function groupTitle(i){return fieldType(i)==="carrinho"?"Testemunho Público — Carrinhos":"Arranjos de Campo";}
+function cardText(i){const d=i.detalhes||{};const p=[CATEGORIES[i.categoria],i.categoria==="campo"?groupTitle(i):"",dateText(i.data_evento),i.hora_evento?(i.categoria==="campo"&&fieldType(i)==="carrinho"?"Horário / Turno: ":"")+i.hora_evento:"",i.titulo];Object.entries(d).forEach(([k,v])=>{if(v&&k!=="tipo_campo")p.push(fieldLabel(i,k)+": "+v);});if(i.observacao)p.push(i.observacao);return p.filter(Boolean).join("\\n");}
 function seal(date,id){if(date===today())return '<span class="date-seal">HOJE</span>';const next=items.filter(x=>x.categoria===activeCategory&&x.data_evento>today()).sort((a,b)=>a.data_evento.localeCompare(b.data_evento))[0];if(next&&next.id===id)return '<span class="date-seal next">PRÓXIMO</span>';return "";}
 function renderCard(i){
  const d=i.detalhes||{},mechanical=i.categoria==="designacoes_mecanicas";

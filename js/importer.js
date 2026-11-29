@@ -169,7 +169,7 @@ async function preprocessImage(file){
   await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(new Error("Não foi possível carregar a imagem."));img.src=objectUrl;});
   const naturalWidth=img.naturalWidth,naturalHeight=img.naturalHeight;
   if(!naturalWidth||!naturalHeight)throw new Error("A imagem não possui dimensões válidas.");
-  const scale=naturalWidth<2000?2:1;
+  const scale=1;
   const canvas=document.createElement("canvas");
   canvas.width=Math.round(naturalWidth*scale);canvas.height=Math.round(naturalHeight*scale);
   const ctx=canvas.getContext("2d");
@@ -224,6 +224,111 @@ function locateMechanicalHeader(result){
 function columnLines(result,offsetY){
  return structuredOCRLines(result).map(line=>({...line,yCenter:line.yCenter+offsetY}));
 }
+
+function groupProjection(values,maxGap=5){
+ const groups=[];
+ for(const value of values){
+  const last=groups[groups.length-1];
+  if(last&&value-last.end<=maxGap){last.end=value;last.values.push(value);}
+  else groups.push({start:value,end:value,values:[value]});
+ }
+ return groups.map(g=>Math.round(g.values.reduce((a,b)=>a+b,0)/g.values.length));
+}
+function detectMechanicalGrid(canvas){
+ const ctx=canvas.getContext("2d",{willReadFrequently:true});
+ const {data,width,height}=ctx.getImageData(0,0,canvas.width,canvas.height);
+ const dark=(x,y)=>{const i=(y*width+x)*4;return (data[i]+data[i+1]+data[i+2])/3<185;};
+ const hCandidates=[];
+ for(let y=0;y<height;y++){
+  let count=0;for(let x=0;x<width;x++)if(dark(x,y))count++;
+  if(count/width>0.30)hCandidates.push(y);
+ }
+ const hLines=groupProjection(hCandidates,5);
+ if(hLines.length<4)return null;
+ const yTop=hLines[1],yBottom=hLines[hLines.length-1];
+ if(yBottom<=yTop)return null;
+ const vCandidates=[];
+ for(let x=0;x<width;x++){
+  let count=0;for(let y=yTop;y<=yBottom;y++)if(dark(x,y))count++;
+  if(count/(yBottom-yTop+1)>0.30)vCandidates.push(x);
+ }
+ const vLines=groupProjection(vCandidates,5);
+ if(vLines.length<4)return null;
+ const rows=[];
+ for(let i=0;i<hLines.length-1;i++)if(hLines[i+1]-hLines[i]>=25)rows.push([hLines[i],hLines[i+1]]);
+ const cols=[];
+ for(let j=0;j<vLines.length-1;j++)if(vLines[j+1]-vLines[j]>=25)cols.push([vLines[j],vLines[j+1]]);
+ return rows.length>=2&&cols.length>=4?{rows,cols,hLines,vLines}:null;
+}
+async function readCell(sourceCanvas,x0,y0,x1,y1,worker){
+ const inset=5;
+ const left=Math.max(0,Math.ceil(x0+inset)),top=Math.max(0,Math.ceil(y0+inset));
+ const right=Math.min(sourceCanvas.width,Math.floor(x1-inset)),bottom=Math.min(sourceCanvas.height,Math.floor(y1-inset));
+ if(right<=left||bottom<=top)return "";
+ const ctx=sourceCanvas.getContext("2d",{willReadFrequently:true});
+ const pixels=ctx.getImageData(left,top,right-left,bottom-top).data;
+ let dark=0;
+ for(let i=0;i<pixels.length;i+=4)if((pixels[i]+pixels[i+1]+pixels[i+2])/3<185)dark++;
+ if(dark<3)return "";
+ const scale=2.5,pad=24,w=right-left,h=bottom-top;
+ const cellCanvas=document.createElement("canvas");
+ cellCanvas.width=Math.ceil(w*scale)+pad*2;cellCanvas.height=Math.ceil(h*scale)+pad*2;
+ const cellCtx=cellCanvas.getContext("2d");
+ cellCtx.fillStyle="#ffffff";cellCtx.fillRect(0,0,cellCanvas.width,cellCanvas.height);
+ cellCtx.imageSmoothingEnabled=true;cellCtx.imageSmoothingQuality="high";
+ cellCtx.drawImage(sourceCanvas,left,top,w,h,pad,pad,w*scale,h*scale);
+ await worker.setParameters({tessedit_pageseg_mode:"7"});
+ const result=await worker.recognize(cellCanvas.toDataURL("image/png"));
+ return cleanEdge(result.data?.text||"");
+}
+async function readMechanicalGrid(worker,canvas,grid){
+ const {rows:rowBounds,cols:colBounds}=grid;
+ const headerCells=[];
+ for(let j=0;j<colBounds.length;j++){
+  const [x0,x1]=colBounds[j], [y0,y1]=rowBounds[0];
+  headerCells.push(await readCell(canvas,x0,y0,x1,y1,worker));
+ }
+ const headerNorm=headerCells.map(normOCR);
+ const mapping=colBounds.map((_,j)=>null);
+ const assign=(key,matcher)=>{const i=headerNorm.findIndex(v=>matcher.test(v));if(i>=0)mapping[i]=key;};
+ assign("data_evento",/^(data|datas|date)$/);
+ assign("presidencia",/presid/);
+ assign("suporte_video",/(suporte.*video|video|jwlibrary)/);
+ assign("indicador_auditorio",/(auditorio|indicadorauditorio)/);
+ assign("indicador_entrada",/(entrada|indicadorentrada)/);
+ assign("camera",/camera/);
+ const defaults=["data_evento","presidencia","suporte_video","indicador_auditorio","indicador_entrada","camera"];
+ const mappedCount=mapping.filter(Boolean).length;
+ if(mappedCount<3||!mapping.includes("data_evento")){
+  for(let j=0;j<mapping.length;j++)mapping[j]=defaults[j]||null;
+ }else{
+  for(let j=0;j<mapping.length;j++)if(!mapping[j])mapping[j]=defaults[j]||null;
+ }
+ const dateIndex=mapping.findIndex(k=>k==="data_evento");
+ if(dateIndex<0)return [];
+ const output=[],total=Math.max(0,rowBounds.length-1);
+ for(let r=1;r<rowBounds.length;r++){
+  const [y0,y1]=rowBounds[r];
+  $( "#ocr-status" ).textContent="Lendo linha "+r+" de "+total+"...";
+  statusBox("Lendo linha "+r+" de "+total+"...","info");
+  const [dx0,dx1]=colBounds[dateIndex];
+  const dateText=await readCell(canvas,dx0,y0,dx1,y1,worker);
+  const date=parseDateOCR(dateText);
+  if(!date)continue;
+  const detalhes={};
+  for(let j=0;j<colBounds.length;j++){
+   if(j===dateIndex)continue;
+   const key=mapping[j];if(!key||key==="data_evento")continue;
+   const [x0,x1]=colBounds[j];
+   const value=await readCell(canvas,x0,y0,x1,y1,worker);
+   // A célula vazia mantém a coluna vazia; nunca compactar valores à esquerda.
+   if(value)detalhes[key]=value;
+  }
+  output.push({data_evento:date.iso,hora_evento:"",titulo:"",detalhes,observacao:""});
+ }
+ return output;
+}
+
 async function readMechanicalByColumns(worker,canvas,header){
  await worker.setParameters({tessedit_pageseg_mode:"6"});
  const yInicio=Math.max(0,Math.min(canvas.height,Math.ceil(header.line.bbox.y1+6)));
@@ -298,8 +403,15 @@ async function readImage(file){
   statusBox("3/3 Identificando cabeçalhos e lendo colunas...","info");
   let found=[];
   if(cat()==="designacoes_mecanicas"){
-   const header=locateMechanicalHeader(result);
-   if(header)found=await readMechanicalByColumns(worker,canvas,header);
+   const grid=detectMechanicalGrid(canvas);
+   if(grid){
+    statusBox("Grade detectada: "+grid.rows.length+" linhas e "+grid.cols.length+" colunas. Lendo células individualmente...","info");
+    found=await readMechanicalGrid(worker,canvas,grid);
+   }else{
+    statusBox("Grade não detectada; usando leitura OCR anterior como alternativa...","warning",rawText);
+    const header=locateMechanicalHeader(result);
+    if(header)found=await readMechanicalByColumns(worker,canvas,header);
+   }
   }
   if(!found.length){
    const words=[];

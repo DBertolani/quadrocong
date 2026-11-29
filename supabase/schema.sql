@@ -37,17 +37,23 @@ revoke all on all tables in schema quadrocong from public, anon, authenticated;
 create or replace function public.quadrocong_obter_publica(p_codigo text)
 returns table(id uuid,codigo_acesso text,nome text,cidade_uf text,abas_ativas jsonb)
 language sql stable security definer set search_path=pg_catalog,quadrocong
-as $$ select c.id,c.codigo_acesso,c.nome,c.cidade_uf,c.abas_ativas from quadrocong.congregacoes c where c.codigo_acesso=lower(trim(p_codigo)) and c.ativo=true limit 1; $$;
+as $$
+ select c.id,c.codigo_acesso,c.nome,c.cidade_uf,c.abas_ativas
+ from quadrocong.congregacoes as c
+ where c.codigo_acesso=lower(trim(p_codigo)) and c.ativo=true
+ limit 1;
+$$;
 
 create or replace function public.quadrocong_listar_itens(p_codigo text,p_categoria text default null)
 returns table(id uuid,congregacao_id uuid,categoria text,data_evento date,hora_evento text,titulo text,detalhes jsonb,observacao text,criado_em timestamptz)
 language sql stable security definer set search_path=pg_catalog,quadrocong
 as $$
  select i.id,i.congregacao_id,i.categoria,i.data_evento,i.hora_evento,i.titulo,i.detalhes,i.observacao,i.criado_em
- from quadrocong.programacao_itens i join quadrocong.congregacoes c on c.id=i.congregacao_id
+ from quadrocong.programacao_itens as i
+ join quadrocong.congregacoes as c on c.id=i.congregacao_id
  where c.codigo_acesso=lower(trim(p_codigo)) and c.ativo=true
- and (p_categoria is null or i.categoria=p_categoria)
- and coalesce((c.abas_ativas->>i.categoria)::boolean,false)=true
+   and (p_categoria is null or i.categoria=p_categoria)
+   and coalesce((c.abas_ativas->>i.categoria)::boolean,false)=true
  order by i.data_evento,i.hora_evento nulls first,i.criado_em;
 $$;
 
@@ -55,79 +61,183 @@ create or replace function public.quadrocong_autenticar_admin(p_codigo text,p_pi
 returns table(autenticado boolean,id uuid,codigo_acesso text,nome text,cidade_uf text,abas_ativas jsonb)
 language plpgsql security definer set search_path=pg_catalog,quadrocong,extensions
 as $$
-declare v quadrocong.congregacoes%rowtype;
+declare
+ v quadrocong.congregacoes%rowtype;
 begin
- select * into v from quadrocong.congregacoes where codigo_acesso=lower(trim(p_codigo)) and ativo=true limit 1;
+ select c.* into v
+ from quadrocong.congregacoes as c
+ where c.codigo_acesso=lower(trim(p_codigo)) and c.ativo=true
+ limit 1;
+
  if not found or p_pin is null or v.pin_hash<>crypt(p_pin,v.pin_hash) then
   return query select false,null::uuid,null::text,null::text,null::text,null::jsonb;
  else
   return query select true,v.id,v.codigo_acesso,v.nome,v.cidade_uf,v.abas_ativas;
  end if;
-end; $$;
+end;
+$$;
 
 create or replace function public.quadrocong_salvar_item(p_codigo text,p_pin text,p_item jsonb)
-returns jsonb language plpgsql security definer set search_path=pg_catalog,quadrocong,extensions
+returns jsonb
+language plpgsql security definer set search_path=pg_catalog,quadrocong,extensions
 as $$
-declare v quadrocong.congregacoes%rowtype; v_id uuid; v_categoria text; v_data date;
+declare
+ v quadrocong.congregacoes%rowtype;
+ v_id uuid;
+ v_categoria text;
+ v_data date;
 begin
- select * into v from quadrocong.congregacoes where codigo_acesso=lower(trim(p_codigo)) and ativo=true limit 1;
- if not found or p_pin is null or v.pin_hash<>crypt(p_pin,v.pin_hash) then raise exception 'Código ou PIN inválido.' using errcode='28000'; end if;
+ select c.* into v
+ from quadrocong.congregacoes as c
+ where c.codigo_acesso=lower(trim(p_codigo)) and c.ativo=true
+ limit 1;
+
+ if not found or p_pin is null or v.pin_hash<>crypt(p_pin,v.pin_hash) then
+  raise exception 'Código ou PIN inválido.' using errcode='28000';
+ end if;
+
  v_categoria:=p_item->>'categoria';
- if v_categoria not in ('campo','reuniao_meio_semana','fim_de_semana','designacoes_mecanicas','escalas') then raise exception 'Categoria inválida.'; end if;
+ if v_categoria not in ('campo','reuniao_meio_semana','fim_de_semana','designacoes_mecanicas','escalas') then
+  raise exception 'Categoria inválida.';
+ end if;
+
  v_data:=nullif(p_item->>'data_evento','')::date;
  if v_data is null then raise exception 'Informe a data do evento.'; end if;
+
  if nullif(p_item->>'id','') is not null then
   v_id:=(p_item->>'id')::uuid;
-  update quadrocong.programacao_itens set categoria=v_categoria,data_evento=v_data,hora_evento=nullif(p_item->>'hora_evento',''),titulo=nullif(p_item->>'titulo',''),detalhes=coalesce(p_item->'detalhes','{}'::jsonb),observacao=nullif(p_item->>'observacao','')
-  where id=v_id and congregacao_id=v.id returning id into v_id;
+  update quadrocong.programacao_itens as i
+  set categoria=v_categoria,
+      data_evento=v_data,
+      hora_evento=nullif(p_item->>'hora_evento',''),
+      titulo=nullif(p_item->>'titulo',''),
+      detalhes=coalesce(p_item->'detalhes','{}'::jsonb),
+      observacao=nullif(p_item->>'observacao','')
+  where i.id=v_id and i.congregacao_id=v.id
+  returning i.id into v_id;
+
   if v_id is null then raise exception 'Item não encontrado nesta congregação.'; end if;
  else
-  insert into quadrocong.programacao_itens(congregacao_id,categoria,data_evento,hora_evento,titulo,detalhes,observacao)
-  values(v.id,v_categoria,v_data,nullif(p_item->>'hora_evento',''),nullif(p_item->>'titulo',''),coalesce(p_item->'detalhes','{}'::jsonb),nullif(p_item->>'observacao','')) returning id into v_id;
+  insert into quadrocong.programacao_itens
+   (congregacao_id,categoria,data_evento,hora_evento,titulo,detalhes,observacao)
+  values
+   (v.id,v_categoria,v_data,nullif(p_item->>'hora_evento',''),nullif(p_item->>'titulo',''),
+    coalesce(p_item->'detalhes','{}'::jsonb),nullif(p_item->>'observacao',''))
+  returning id into v_id;
  end if;
+
  return jsonb_build_object('sucesso',true,'id',v_id);
-end; $$;
+end;
+$$;
 
 create or replace function public.quadrocong_excluir_item(p_codigo text,p_pin text,p_item_id uuid)
-returns boolean language plpgsql security definer set search_path=pg_catalog,quadrocong,extensions
+returns boolean
+language plpgsql security definer set search_path=pg_catalog,quadrocong,extensions
 as $$
-declare v quadrocong.congregacoes%rowtype; n integer;
+declare
+ v quadrocong.congregacoes%rowtype;
+ n integer;
 begin
- select * into v from quadrocong.congregacoes where codigo_acesso=lower(trim(p_codigo)) and ativo=true limit 1;
- if not found or p_pin is null or v.pin_hash<>crypt(p_pin,v.pin_hash) then raise exception 'Código ou PIN inválido.' using errcode='28000'; end if;
- delete from quadrocong.programacao_itens where id=p_item_id and congregacao_id=v.id;
- get diagnostics n=row_count; return n>0;
-end; $$;
+ select c.* into v
+ from quadrocong.congregacoes as c
+ where c.codigo_acesso=lower(trim(p_codigo)) and c.ativo=true
+ limit 1;
+
+ if not found or p_pin is null or v.pin_hash<>crypt(p_pin,v.pin_hash) then
+  raise exception 'Código ou PIN inválido.' using errcode='28000';
+ end if;
+
+ delete from quadrocong.programacao_itens as i
+ where i.id=p_item_id and i.congregacao_id=v.id;
+
+ get diagnostics n=row_count;
+ return n>0;
+end;
+$$;
 
 create or replace function public.quadrocong_duplicar_semana(p_codigo text,p_pin text,p_categoria text)
-returns integer language plpgsql security definer set search_path=pg_catalog,quadrocong,extensions
+returns integer
+language plpgsql security definer set search_path=pg_catalog,quadrocong,extensions
 as $$
-declare v quadrocong.congregacoes%rowtype; inicio date; n integer;
+declare
+ v quadrocong.congregacoes%rowtype;
+ inicio date;
+ n integer;
 begin
- select * into v from quadrocong.congregacoes where codigo_acesso=lower(trim(p_codigo)) and ativo=true limit 1;
- if not found or p_pin is null or v.pin_hash<>crypt(p_pin,v.pin_hash) then raise exception 'Código ou PIN inválido.' using errcode='28000'; end if;
- if p_categoria not in ('campo','reuniao_meio_semana','fim_de_semana','designacoes_mecanicas','escalas') then raise exception 'Categoria inválida.'; end if;
- select date_trunc('week',max(data_evento))::date into inicio from quadrocong.programacao_itens where congregacao_id=v.id and categoria=p_categoria;
+ select c.* into v
+ from quadrocong.congregacoes as c
+ where c.codigo_acesso=lower(trim(p_codigo)) and c.ativo=true
+ limit 1;
+
+ if not found or p_pin is null or v.pin_hash<>crypt(p_pin,v.pin_hash) then
+  raise exception 'Código ou PIN inválido.' using errcode='28000';
+ end if;
+ if p_categoria not in ('campo','reuniao_meio_semana','fim_de_semana','designacoes_mecanicas','escalas') then
+  raise exception 'Categoria inválida.';
+ end if;
+
+ select date_trunc('week',max(i.data_evento))::date into inicio
+ from quadrocong.programacao_itens as i
+ where i.congregacao_id=v.id and i.categoria=p_categoria;
+
  if inicio is null then return 0; end if;
- insert into quadrocong.programacao_itens(congregacao_id,categoria,data_evento,hora_evento,titulo,detalhes,observacao)
+
+ insert into quadrocong.programacao_itens
+  (congregacao_id,categoria,data_evento,hora_evento,titulo,detalhes,observacao)
  select src.congregacao_id,src.categoria,src.data_evento+7,src.hora_evento,src.titulo,src.detalhes,src.observacao
- from quadrocong.programacao_itens src where src.congregacao_id=v.id and src.categoria=p_categoria and src.data_evento>=inicio and src.data_evento<inicio+7
- and not exists(select 1 from quadrocong.programacao_itens dst where dst.congregacao_id=v.id and dst.categoria=p_categoria and dst.data_evento=src.data_evento+7 and coalesce(dst.hora_evento,'')=coalesce(src.hora_evento,'') and coalesce(dst.titulo,'')=coalesce(src.titulo,''));
- get diagnostics n=row_count; return n;
-end; $$;
+ from quadrocong.programacao_itens as src
+ where src.congregacao_id=v.id
+   and src.categoria=p_categoria
+   and src.data_evento>=inicio
+   and src.data_evento<inicio+7
+   and not exists (
+    select 1
+    from quadrocong.programacao_itens as dst
+    where dst.congregacao_id=v.id
+      and dst.categoria=p_categoria
+      and dst.data_evento=src.data_evento+7
+      and coalesce(dst.hora_evento,'')=coalesce(src.hora_evento,'')
+      and coalesce(dst.titulo,'')=coalesce(src.titulo,'')
+   );
+
+ get diagnostics n=row_count;
+ return n;
+end;
+$$;
 
 create or replace function public.quadrocong_atualizar_abas(p_codigo text,p_pin text,p_abas jsonb)
-returns jsonb language plpgsql security definer set search_path=pg_catalog,quadrocong,extensions
+returns jsonb
+language plpgsql security definer set search_path=pg_catalog,quadrocong,extensions
 as $$
-declare v quadrocong.congregacoes%rowtype; a jsonb;
+declare
+ v quadrocong.congregacoes%rowtype;
+ a jsonb;
 begin
- select * into v from quadrocong.congregacoes where codigo_acesso=lower(trim(p_codigo)) and ativo=true limit 1;
- if not found or p_pin is null or v.pin_hash<>crypt(p_pin,v.pin_hash) then raise exception 'Código ou PIN inválido.' using errcode='28000'; end if;
- if jsonb_typeof(p_abas)<>'object' then raise exception 'Configuração de abas inválida.'; end if;
- a=jsonb_build_object('campo',coalesce((p_abas->>'campo')::boolean,false),'reuniao_meio_semana',coalesce((p_abas->>'reuniao_meio_semana')::boolean,false),'fim_de_semana',coalesce((p_abas->>'fim_de_semana')::boolean,false),'designacoes_mecanicas',coalesce((p_abas->>'designacoes_mecanicas')::boolean,false),'escalas',coalesce((p_abas->>'escalas')::boolean,false));
- update quadrocong.congregacoes set abas_ativas=a where id=v.id; return a;
-end; $$;
+ select c.* into v
+ from quadrocong.congregacoes as c
+ where c.codigo_acesso=lower(trim(p_codigo)) and c.ativo=true
+ limit 1;
 
+ if not found or p_pin is null or v.pin_hash<>crypt(p_pin,v.pin_hash) then
+  raise exception 'Código ou PIN inválido.' using errcode='28000';
+ end if;
+ if jsonb_typeof(p_abas)<>'object' then raise exception 'Configuração de abas inválida.'; end if;
+
+ a=jsonb_build_object(
+  'campo',coalesce((p_abas->>'campo')::boolean,false),
+  'reuniao_meio_semana',coalesce((p_abas->>'reuniao_meio_semana')::boolean,false),
+  'fim_de_semana',coalesce((p_abas->>'fim_de_semana')::boolean,false),
+  'designacoes_mecanicas',coalesce((p_abas->>'designacoes_mecanicas')::boolean,false),
+  'escalas',coalesce((p_abas->>'escalas')::boolean,false)
+ );
+
+ update quadrocong.congregacoes as c
+ set abas_ativas=a
+ where c.id=v.id;
+
+ return a;
+end;
+$$;
 revoke all on function public.quadrocong_obter_publica(text) from public;
 revoke all on function public.quadrocong_listar_itens(text,text) from public;
 revoke all on function public.quadrocong_autenticar_admin(text,text) from public;

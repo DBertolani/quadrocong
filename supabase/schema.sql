@@ -263,7 +263,7 @@ begin
  if exists (
   select 1 from jsonb_array_elements(p_itens) as x(item)
   where nullif(x.item->>'data_evento','') is null
-     or (x.item->>'data_evento') !~ '^\\d{4}-\\d{2}-\\d{2}$'
+     or (x.item->>'data_evento') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
  ) then
   raise exception 'Todos os itens precisam conter data válida no formato AAAA-MM-DD.';
  end if;

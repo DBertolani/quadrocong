@@ -1,7 +1,7 @@
 import { SUPABASE_URL, SUPABASE_ANON_KEY, APP_CONFIG } from "./config.js";
 const CATEGORIES=APP_CONFIG.categorias;
 const FIELDS={
- campo:[["dirigente","Dirigente","fa-user"],["local_saida","Local de saída","fa-location-dot"],["observacao","Observação","fa-note-sticky"]],
+ campo:[["dirigente","Dirigente","fa-user"],["local_saida","Local de saída","fa-location-dot"],["publicadores_dupla","Publicadores / Dupla","fa-people-group"],["ponto_carrinho","Ponto / Local do Carrinho","fa-location-dot"],["observacao","Observação","fa-note-sticky"]],
  reuniao_meio_semana:[["presidente","Presidente","fa-user-tie"],["tesouros","Tesouros","fa-gem"],["ministerio","Ministério","fa-book-open"],["vida_crista","Vida Cristã","fa-heart"],["estudo_dirigente","Estudo bíblico — Dirigente","fa-user"],["estudo_leitor","Estudo bíblico — Leitor","fa-book"]],
  fim_de_semana:[["presidente","Presidente","fa-user-tie"],["orador","Orador","fa-microphone"],["congregacao_orador","Congregação do orador","fa-people-group"],["tema","Tema","fa-comment"],["sentinela_dirigente","A Sentinela — Dirigente","fa-user"],["sentinela_leitor","A Sentinela — Leitor","fa-book-open"]],
  designacoes_mecanicas:[["presidencia","Presidência","fa-user-tie"],["suporte_video","Suporte de Vídeo / JW Library","fa-video"],["indicador_auditorio","Indicador — Auditório","fa-door-open"],["indicador_entrada","Indicador — Entrada","fa-right-to-bracket"],["camera","Câmera","fa-camera"],["extras","Extras (Microfone / Som)","fa-volume-high"]],
@@ -23,11 +23,23 @@ function seal(date,id){if(date===today())return '<span class="date-seal">HOJE</s
 function renderCard(i){
  const d=i.detalhes||{},mechanical=i.categoria==="designacoes_mecanicas";
  let body="";
- if(mechanical){body='<div class="mechanical-grid">'+Object.entries(d).filter(x=>x[1]).map(([k,v])=>{const f=FIELDS[i.categoria].find(x=>x[0]===k);return '<div class="mechanical-item"><i class="fa-solid '+(f?f[2]:"fa-circle-info")+'"></i><span><strong>'+esc(f?f[1]:k)+'</strong>'+esc(v)+'</span></div>';}).join("")+'</div>';}
- else {const rows=Object.entries(d).filter(x=>x[1]).map(([k,v])=>{const f=FIELDS[i.categoria].find(x=>x[0]===k);return '<div class="detail-row"><i class="fa-solid '+(f?f[2]:"fa-circle-info")+'"></i><span><strong>'+esc(f?f[1]:k)+':</strong> '+esc(v)+'</span></div>';}).join("");body='<div class="detail-list">'+rows+(i.observacao?'<div class="detail-row"><i class="fa-solid fa-note-sticky"></i><span><strong>Observação:</strong> '+esc(i.observacao)+'</span></div>':"")+'</div>';}
- return '<article class="program-card card"><div class="program-date"><span class="date-main">'+esc(dateText(i.data_evento))+(i.hora_evento?" · "+esc(i.hora_evento):"")+'</span>'+seal(i.data_evento,i.id)+'</div>'+(i.titulo?'<h3>'+esc(i.titulo)+'</h3>':"")+body+'<div class="card-footer"><button class="share-button" type="button" data-share="'+esc(i.id)+'"><i class="fa-brands fa-whatsapp"></i> Compartilhar no WhatsApp</button></div></article>';
+ if(mechanical){body='<div class="mechanical-grid">'+Object.entries(d).filter(([k,v])=>v&&k!=="tipo_campo").map(([k,v])=>{const f=FIELDS[i.categoria].find(x=>x[0]===k);return '<div class="mechanical-item"><i class="fa-solid '+(f?f[2]:"fa-circle-info")+'"></i><span><strong>'+esc(fieldLabel(i,k))+'</strong>'+esc(v)+'</span></div>';}).join("")+'</div>';}
+ else {const rows=Object.entries(d).filter(([k,v])=>v&&k!=="tipo_campo").map(([k,v])=>{const f=FIELDS[i.categoria].find(x=>x[0]===k);return '<div class="detail-row"><i class="fa-solid '+(f?f[2]:"fa-circle-info")+'"></i><span><strong>'+esc(fieldLabel(i,k))+':</strong> '+esc(v)+'</span></div>';}).join("");body='<div class="detail-list">'+rows+(i.observacao?'<div class="detail-row"><i class="fa-solid fa-note-sticky"></i><span><strong>Observação:</strong> '+esc(i.observacao)+'</span></div>':"")+'</div>';}
+ const timeLabel=i.categoria==="campo"&&fieldType(i)==="carrinho"?"Horário / Turno":"";
+ return '<article class="program-card card"><div class="program-date"><span class="date-main">'+esc(dateText(i.data_evento))+(i.hora_evento?" · "+(timeLabel?'<span class="time-context">'+timeLabel+': </span>':"")+esc(i.hora_evento):"")+'</span>'+seal(i.data_evento,i.id)+'</div>'+(i.titulo?'<h3>'+esc(i.titulo)+'</h3>':"")+body+'<div class="card-footer"><button class="share-button" type="button" data-share="'+esc(i.id)+'"><i class="fa-brands fa-whatsapp"></i> Compartilhar no WhatsApp</button></div></article>';
 }
-function render(){const q=$("#search-input").value.trim().toLocaleLowerCase("pt-BR");const shown=items.filter(i=>i.categoria===activeCategory&&cardText(i).toLocaleLowerCase("pt-BR").includes(q));$("#program-list").innerHTML=shown.map(renderCard).join("");$("#empty-state").hidden=shown.length>0;}
+function render(){
+ const q=$("#search-input").value.trim().toLocaleLowerCase("pt-BR");
+ const shown=items.filter(i=>i.categoria===activeCategory&&cardText(i).toLocaleLowerCase("pt-BR").includes(q));
+ if(activeCategory!=="campo"){$("#program-list").innerHTML='<div class="program-grid">'+shown.map(renderCard).join("")+'</div>';}
+ else {
+  const regular=shown.filter(i=>fieldType(i)!=="carrinho"),carts=shown.filter(i=>fieldType(i)==="carrinho");
+  const both=regular.length>0&&carts.length>0;
+  const section=(title,icon,list)=>list.length?'<section class="field-group"><h2 class="field-group-title"><i class="fa-solid '+icon+'"></i>'+title+'</h2><div class="program-grid">'+list.map(renderCard).join("")+'</div></section>':"";
+  $("#program-list").innerHTML='<div class="field-groups '+(both?'two-groups':'single-group')+'">'+section("Arranjos de Campo","fa-person-walking",regular)+section("Testemunho Público — Carrinhos","fa-cart-shopping",carts)+'</div>';
+ }
+ $("#empty-state").hidden=shown.length>0;
+}
 function renderTabs(){
  const keys=Object.keys(CATEGORIES).filter(k=>congregation.abas_ativas?.[k]===true);
  if(!keys.includes(activeCategory))activeCategory=keys[0]||null;

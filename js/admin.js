@@ -12,10 +12,26 @@ function todayISO(){const d=new Date();return d.getFullYear()+"-"+String(d.getMo
 function input(label,key,value,type="text",full=false){return '<div class="field-wrap '+(full?"full":"")+'"><label for="field-'+key+'">'+label+'</label><input id="field-'+key+'" data-field="'+key+'" type="'+type+'" value="'+esc(value||"")+'" '+(key==="data_evento"?"required":"")+'></div>';}
 function buildForm(item){
  const cat=item?.categoria||category(),d=item?.detalhes||{};$("#item-id").value=item?.id||"";$("#item-form-title").textContent=item?"Editar item":"Novo item";
- let html=input("Data","data_evento",item?.data_evento||todayISO(),"date")+input("Horário (opcional)","hora_evento",item?.hora_evento)+input("Título (opcional)","titulo",item?.titulo,"text",true);
- app().fields[cat].forEach(f=>{if(f[0]!=="observacao")html+=input(f[1],f[0],d[f[0]],"text",cat==="designacoes_mecanicas");});
+ const type=cat==="campo"?(d.tipo_campo==="carrinho"?"carrinho":"campo"):"campo";
+ let html="";
+ if(cat==="campo")html+='<div class="field-wrap full"><label for="field-tipo_campo">Tipo de Arranjo</label><select id="field-tipo_campo" data-field="tipo_campo"><option value="campo" '+(type==="campo"?"selected":"")+'>Arranjo de Campo (Presencial / Zoom)</option><option value="carrinho" '+(type==="carrinho"?"selected":"")+'>Testemunho Público (Carrinhos)</option></select></div>';
+ const dateLabel=cat==="escalas"?"Data / início do período":"Data";
+ const timeLabel=cat==="campo"&&type==="carrinho"?"Horário / Turno (opcional)":"Horário (opcional)";
+ html+=input(dateLabel,"data_evento",item?.data_evento||todayISO(),"date")+input(timeLabel,"hora_evento",item?.hora_evento);
+ html+=input("Título (opcional)","titulo",item?.titulo,"text",true);
+ if(cat==="campo"){
+  if(type==="carrinho"){
+   html+=input("Publicadores / Dupla","dirigente",d.publicadores_dupla||d.dirigente,"text",true);
+   html+=input("Ponto / Local do Carrinho","local_saida",d.ponto_carrinho||d.local_saida,"text",true);
+  }else{
+   html+=input("Dirigente","dirigente",d.dirigente);
+   html+=input("Local de Saída","local_saida",d.local_saida,"text",true);
+   html+=input("Território / Observação","territorio",d.territorio,"text",true);
+  }
+ }else app().fields[cat].forEach(f=>{if(f[0]!=="observacao")html+=input(f[1],f[0],d[f[0]],"text",cat==="designacoes_mecanicas");});
  html+='<div class="field-wrap full"><label for="field-observacao">Observação</label><textarea id="field-observacao" data-field="observacao" rows="2">'+esc(item?.observacao||"")+'</textarea></div>';
  $("#dynamic-fields").innerHTML=html;$("#item-form").hidden=false;
+ if(cat==="campo")$("#field-tipo_campo").addEventListener("change",()=>{const values={data_evento:$("#field-data_evento").value,hora_evento:$("#field-hora_evento").value,titulo:$("#field-titulo").value,observacao:$("#field-observacao").value,dirigente:$("#field-dirigente")?.value||"",local_saida:$("#field-local_saida")?.value||"",territorio:$("#field-territorio")?.value||""};buildForm({...item,categoria:cat,data_evento:values.data_evento,hora_evento:values.hora_evento,titulo:values.titulo,observacao:values.observacao,detalhes:{...d,...values,tipo_campo:$("#field-tipo_campo")?.value}});});
 }
 async function login(e){
  e.preventDefault();clear("#login-error");adminCode=$("#admin-code").value.trim().toLowerCase();adminPin=$("#admin-pin").value;
@@ -30,9 +46,23 @@ async function saveTabs(){
 }
 async function saveItem(e){
  e.preventDefault();clear("#item-error");
- try{const v={};$("#dynamic-fields").querySelectorAll("[data-field]").forEach(x=>v[x.dataset.field]=x.value.trim());const d={};app().fields[category()].forEach(f=>{if(f[0]!=="observacao"&&v[f[0]])d[f[0]]=v[f[0]];});
- const item={categoria:category(),data_evento:v.data_evento,hora_evento:v.hora_evento||null,titulo:v.titulo||null,detalhes:d,observacao:v.observacao||null};if($("#item-id").value)item.id=$("#item-id").value;
- await rpc("quadrocong_salvar_item",{p_codigo:adminCode,p_pin:adminPin,p_item:item});$("#item-form").hidden=true;await app().reload();renderItems();app().notify("Item salvo com sucesso.");
+ try{
+  const v={};$("#dynamic-fields").querySelectorAll("[data-field]").forEach(x=>v[x.dataset.field]=x.value.trim());
+  const cat=category(),d={};
+  if(cat==="campo"){
+   d.tipo_campo=v.tipo_campo==="carrinho"?"carrinho":"campo";
+   if(d.tipo_campo==="carrinho"){
+    if(v.dirigente)d.publicadores_dupla=v.dirigente;
+    if(v.local_saida)d.ponto_carrinho=v.local_saida;
+   }else{
+    if(v.dirigente)d.dirigente=v.dirigente;
+    if(v.local_saida)d.local_saida=v.local_saida;
+    if(v.territorio)d.territorio=v.territorio;
+   }
+  }else app().fields[cat].forEach(f=>{if(f[0]!=="observacao"&&v[f[0]])d[f[0]]=v[f[0]];});
+  const item={categoria:cat,data_evento:v.data_evento,hora_evento:v.hora_evento||null,titulo:v.titulo||null,detalhes:d,observacao:v.observacao||null};
+  if($("#item-id").value)item.id=$("#item-id").value;
+  await rpc("quadrocong_salvar_item",{p_codigo:adminCode,p_pin:adminPin,p_item:item});$("#item-form").hidden=true;await app().reload();renderItems();app().notify("Item salvo com sucesso.");
  }catch(e){error("#item-error",e.message||"Não foi possível salvar o item.");}
 }
 $("#admin-login-form").addEventListener("submit",login);

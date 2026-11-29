@@ -163,19 +163,106 @@ function parseOCRWords(words){
  return out;
 }
 async function preprocessImage(file){
- const bitmap=await createImageBitmap(file);
- const scale=bitmap.width<1800?1800/bitmap.width:1;
- const canvas=document.createElement("canvas");canvas.width=Math.round(bitmap.width*scale);canvas.height=Math.round(bitmap.height*scale);
- const ctx=canvas.getContext("2d",{willReadFrequently:true});
- ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close?.();
- const image=ctx.getImageData(0,0,canvas.width,canvas.height),data=image.data;
- for(let i=0;i<data.length;i+=4){
-  const gray=0.299*data[i]+0.587*data[i+1]+0.114*data[i+2];
-  const enhanced=Math.max(0,Math.min(255,(gray-128)*1.12+128));
-  data[i]=data[i+1]=data[i+2]=enhanced;data[i+3]=255;
+ const img=new Image();
+ const objectUrl=URL.createObjectURL(file);
+ try{
+  await new Promise((resolve,reject)=>{img.onload=resolve;img.onerror=()=>reject(new Error("Não foi possível carregar a imagem."));img.src=objectUrl;});
+  const naturalWidth=img.naturalWidth,naturalHeight=img.naturalHeight;
+  if(!naturalWidth||!naturalHeight)throw new Error("A imagem não possui dimensões válidas.");
+  const scale=naturalWidth<2000?2:1;
+  const canvas=document.createElement("canvas");
+  canvas.width=Math.round(naturalWidth*scale);canvas.height=Math.round(naturalHeight*scale);
+  const ctx=canvas.getContext("2d");
+  ctx.fillStyle="#ffffff";ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";
+  ctx.drawImage(img,0,0,canvas.width,canvas.height);
+  return canvas;
+ }finally{URL.revokeObjectURL(objectUrl);}
+}
+function structuredOCRLines(result){
+ const out=[];
+ for(const block of (result.data?.blocks||[]))for(const para of (block.paragraphs||[]))for(const line of (para.lines||[])){
+  const words=(line.words||[]).filter(w=>w?.bbox&&String(w.text||"").trim());
+  if(!words.length)continue;
+  const bbox=line.bbox||{x0:Math.min(...words.map(w=>w.bbox.x0)),y0:Math.min(...words.map(w=>w.bbox.y0)),x1:Math.max(...words.map(w=>w.bbox.x1)),y1:Math.max(...words.map(w=>w.bbox.y1))};
+  out.push({words,bbox,text:words.map(w=>w.text).join(" "),yCenter:(bbox.y0+bbox.y1)/2,height:Math.max(1,bbox.y1-bbox.y0)});
  }
- ctx.putImageData(image,0,0);
- return canvas;
+ return out.sort((a,b)=>a.yCenter-b.yCenter);
+}
+function locateMechanicalHeader(result){
+ const lines=structuredOCRLines(result);
+ const specs=[
+  ["data_evento",[/^datas?$/]],
+  ["presidencia",[/^presidencia$/]],
+  ["suporte_video",[/^suporte$/, /^video$/, /^vipeo$/]],
+  ["indicador_auditorio",[/^auditorio$/]],
+  ["indicador_entrada",[/^entrada$/]],
+  ["camera",[/^camera$/]]
+ ];
+ for(const line of lines){
+  const tokens=line.words.map(w=>({w,n:normOCR(w.text)}));
+  const found=[];
+  for(const [key,patterns] of specs){
+   let hit=null;
+   for(let i=0;i<tokens.length&&!hit;i++){
+    for(const pattern of patterns){
+     if(pattern.test(tokens[i].n)){hit=tokens[i].w;break;}
+     if(key==="suporte_video"&&tokens[i].n==="suporte"&&tokens[i+1]&&/^(video|vipeo)$/.test(tokens[i+1].n)){hit={bbox:{x0:tokens[i].w.bbox.x0,x1:tokens[i+1].w.bbox.x1}};break;}
+     if(key==="indicador_auditorio"&&tokens[i].n==="indicador"&&tokens[i+1]?.n==="auditorio"){hit=tokens[i+1].w;break;}
+     if(key==="indicador_entrada"&&tokens[i].n==="indicador"&&tokens[i+1]?.n==="entrada"){hit=tokens[i+1].w;break;}
+    }
+   }
+   if(hit)found.push({key,xCenter:(hit.bbox.x0+hit.bbox.x1)/2});
+  }
+  const unique=found.filter((x,i)=>found.findIndex(y=>y.key===x.key)===i);
+  if(unique.length>=5&&unique.some(x=>x.key==="data_evento")&&unique.some(x=>x.key==="camera")){
+   return {line,columns:unique.sort((a,b)=>a.xCenter-b.xCenter)};
+  }
+ }
+ return null;
+}
+function columnLines(result,offsetY){
+ return structuredOCRLines(result).map(line=>({...line,yCenter:line.yCenter+offsetY}));
+}
+async function readMechanicalByColumns(worker,canvas,header){
+ const yInicio=Math.max(0,Math.min(canvas.height,Math.ceil(header.line.bbox.y1+6)));
+ const columns=header.columns;
+ const extracted=[];
+ for(let i=0;i<columns.length;i++){
+  const col=columns[i];
+  const xMin=i===0?0:Math.max(0,Math.floor((columns[i-1].xCenter+col.xCenter)/2)+4);
+  const xMax=i===columns.length-1?canvas.width:Math.min(canvas.width,Math.ceil((col.xCenter+columns[i+1].xCenter)/2)-4);
+  const width=Math.max(1,xMax-xMin),height=Math.max(1,canvas.height-yInicio),margin=20;
+  const colCanvas=document.createElement("canvas");colCanvas.width=width+margin*2;colCanvas.height=height+margin*2;
+  const ctx=colCanvas.getContext("2d");ctx.fillStyle="#ffffff";ctx.fillRect(0,0,colCanvas.width,colCanvas.height);
+  ctx.drawImage(canvas,xMin,yInicio,width,height,margin,margin,width,height);
+  const result=await worker.recognize(colCanvas,{}, {blocks:true});
+  extracted.push({key:col.key,lines:columnLines(result,yInicio-margin)});
+ }
+ const dateLines=extracted.find(x=>x.key==="data_evento")?.lines||[];
+ const keys=["presidencia","suporte_video","indicador_auditorio","indicador_entrada","camera"];
+ const rowsOut=[];
+ for(const dateLine of dateLines){
+  const match=String(dateLine.text||"").match(/\b\d{1,2}\/\d{1,2}\/\d{2,4}\b/);
+  if(!match)continue;
+  const date=parseDateOCR(match[0]);if(!date)continue;
+  const detalhes={};
+  for(const key of keys){
+   const source=extracted.find(x=>x.key===key);if(!source)continue;
+   let nearest=null,delta=Infinity;
+   for(const line of source.lines){
+    const d=Math.abs(line.yCenter-dateLine.yCenter);
+    if(d<delta){nearest=line;delta=d;}
+   }
+   const tolerance=Math.max(dateLine.height,nearest?.height||dateLine.height)/2;
+   if(nearest&&delta<=tolerance){
+    const value=cleanEdge(nearest.text);
+    if(value)detalhes[key]=value;
+   }
+  }
+  rowsOut.push({data_evento:date.iso,hora_evento:"",titulo:"",detalhes,observacao:""});
+ }
+ return rowsOut;
 }
 function parseOCRTextFallback(text){
  const out=[];
@@ -194,23 +281,31 @@ async function readImage(file){
  const progress=$("#ocr-progress-wrap");let worker=null,rawText="";
  $("#import-error").hidden=true;clearStatus();progress.hidden=false;$("#ocr-progress").value=0;$("#ocr-percent").textContent="0%";
  try{
-  statusBox("1/3 Preparando imagem...","info");
+  statusBox("1/3 Preparando imagem em resolução nativa...","info");
   $("#ocr-status").textContent="1/3 Preparando imagem...";
-  const canvas=await preprocessImage(file);const dataUrl=canvas.toDataURL("image/png");
+  const canvas=await preprocessImage(file);
   const logger=m=>{
    if(m.status)$("#ocr-status").textContent=m.status;
    if(m.progress!=null){const n=Math.round(m.progress*100);$("#ocr-progress").value=n;$("#ocr-percent").textContent=n+"%";statusBox("2/3 Lendo texto ("+n+"%)...","info");}
   };
   worker=await Tesseract.createWorker("por",1,{logger});
-  const result=await worker.recognize(dataUrl,{}, {text:true,blocks:true});
+  await worker.setParameters({tessedit_pageseg_mode:"6"});
+  const result=await worker.recognize(canvas,{}, {text:true,blocks:true});
   rawText=result.data?.text||"";
-  statusBox("3/3 Organizando colunas...","info");
-  const words=[];
-  for(const block of (result.data?.blocks||[]))for(const para of (block.paragraphs||[]))for(const line of (para.lines||[]))for(const word of (line.words||[]))if(word?.text?.trim()&&word.bbox)words.push(word);
-  let found=words.length?parseOCRWords(words):[];
-  if(!found.length)found=parseOCRTextFallback(rawText);
+  statusBox("3/3 Identificando cabeçalhos e lendo colunas...","info");
+  let found=[];
+  if(cat()==="designacoes_mecanicas"){
+   const header=locateMechanicalHeader(result);
+   if(header)found=await readMechanicalByColumns(worker,canvas,header);
+  }
   if(!found.length){
-   const reason=rawText.trim()?"O OCR leu o texto, mas não conseguiu identificar registros com datas válidas (dd/mm/aaaa).":"O Tesseract terminou sem retornar texto. Verifique a nitidez, orientação e contraste da imagem.";
+   const words=[];
+   for(const block of (result.data?.blocks||[]))for(const para of (block.paragraphs||[]))for(const line of (para.lines||[]))for(const word of (line.words||[]))if(word?.text?.trim()&&word.bbox)words.push(word);
+   found=words.length?parseOCRWords(words):[];
+   if(!found.length)found=parseOCRTextFallback(rawText);
+  }
+  if(!found.length){
+   const reason=rawText.trim()?"O OCR leu o texto, mas não conseguiu identificar registros com datas válidas (dd/mm/aaaa). Verifique se o cabeçalho e as datas estão legíveis.":"O Tesseract terminou sem retornar texto. Verifique a nitidez, orientação e enquadramento da imagem.";
    statusBox(reason,"warning",rawText);fail(reason);return;
   }
   showRows(found);

@@ -1,6 +1,6 @@
 import "./app.js";
 const $=s=>document.querySelector(s), app=()=>window.QuadroCong;
-let adminPin="",adminCode="";
+let adminPin="",adminCode="",importerReady=false;
 const esc=v=>app().escapeHtml(v);
 async function rpc(name,args){const r=await app().supabase.rpc(name,args);if(r.error)throw r.error;return r.data;}
 function error(id,msg){const e=$(id);e.textContent=msg;e.hidden=false;}
@@ -21,7 +21,7 @@ async function login(e){
  e.preventDefault();clear("#login-error");adminCode=$("#admin-code").value.trim().toLowerCase();adminPin=$("#admin-pin").value;
  try{const r=await rpc("quadrocong_autenticar_admin",{p_codigo:adminCode,p_pin:adminPin});const a=Array.isArray(r)?r[0]:r;if(!a?.autenticado)throw new Error("Código ou PIN inválido.");
  $("#admin-login-form").hidden=true;$("#admin-panel").hidden=false;$("#admin-congregation-name").textContent=a.nome;app().congregation.abas_ativas=a.abas_ativas||{};renderTabs();
- $("#admin-category").innerHTML=Object.keys(app().categories).map(k=>'<option value="'+k+'">'+esc(app().categories[k])+'</option>').join("");await app().reload();renderItems();
+ $("#admin-category").innerHTML=Object.keys(app().categories).map(k=>'<option value="'+k+'">'+esc(app().categories[k])+'</option>').join("");await app().reload();renderItems();if(!importerReady){const mod=await import("./importer.js");mod.initImporter({rpc,getCredentials:()=>({codigo:adminCode,pin:adminPin}),getCategory:category,app});importerReady=true;}
  }catch(e){error("#login-error",e.message||"Falha ao autenticar.");}
 }
 async function saveTabs(){

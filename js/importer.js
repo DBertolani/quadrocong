@@ -141,16 +141,56 @@ async function preprocessImage(file){
  ctx.putImageData(image,0,0);
  return canvas;
 }
+function parseOCRTextFallback(text){
+ const out=[];
+ String(text||"").split(/\r?\n/).map(line=>line.trim()).filter(Boolean).forEach(line=>{
+  const date=parseDateOCR(line);if(!date)return;
+  const rest=cleanEdge(line.replace(date.raw,""));
+  const parts=rest.split(/\s{2,}|\t+|\s+\|\s+/).map(cleanEdge).filter(Boolean);
+  const details={};
+  fields[cat()].forEach(([key],i)=>{if(parts[i])details[key]=parts[i];});
+  if(!Object.keys(details).length&&rest&&fields[cat()][0])details[fields[cat()][0][0]]=rest;
+  out.push({data_evento:date.iso,hora_evento:"",titulo:"",detalhes,observacao:details.observacao||""});
+ });
+ return out;
+}
 async function readImage(file){
- $("#ocr-progress-wrap").hidden=false;$("#ocr-progress").value=0;$("#ocr-percent").textContent="0%";
+ const progress=$("#ocr-progress-wrap");
+ let worker=null;
+ $("#import-error").hidden=true;
+ progress.hidden=false;$("#ocr-progress").value=0;$("#ocr-percent").textContent="0%";
  try{
   $("#ocr-status").textContent="Preparando imagem…";
   const canvas=await preprocessImage(file);
-  const result=await Tesseract.recognize(canvas,"por",{logger:m=>{if(m.status)$("#ocr-status").textContent=m.status;if(m.progress!=null){const n=Math.round(m.progress*100);$("#ocr-progress").value=n;$("#ocr-percent").textContent=n+"%";}}});
-  const found=parseOCRWords(result.data.words||[]);
-  if(!found.length)throw Error("Não encontrei linhas com datas e colunas. Confira a nitidez da imagem ou use a planilha.");
+  const logger=m=>{
+   if(m.status)$("#ocr-status").textContent=m.status;
+   if(m.progress!=null){const n=Math.round(m.progress*100);$("#ocr-progress").value=n;$("#ocr-percent").textContent=n+"%";}
+  };
+  worker=await Tesseract.createWorker("por",1,{logger});
+  const result=await worker.recognize(canvas,{}, {blocks:true});
+  const words=[];
+  for(const block of (result.data?.blocks||[])){
+   for(const para of (block.paragraphs||[])){
+    for(const line of (para.lines||[])){
+     for(const word of (line.words||[])){
+      if(word&&word.text&&word.text.trim()&&word.bbox)words.push(word);
+     }
+    }
+   }
+  }
+  let found=words.length?parseOCRWords(words):[];
+  if(!found.length)found=parseOCRTextFallback(result.data?.text||"");
+  if(!found.length)throw new Error("O OCR terminou, mas não encontrou nenhuma linha com data válida. Tente uma imagem mais nítida ou importe uma planilha.");
   showRows(found);
- }catch(e){fail(e.message||"Falha no OCR.");}
+  $("#ocr-status").textContent="Leitura concluída: "+found.length+" linha(s) encontrada(s).";
+ }catch(err){
+  const message=err?.message||"Ocorreu uma falha inesperada durante a leitura da imagem.";
+  fail("Não foi possível concluir a leitura da imagem. "+message);
+  $("#ocr-status").textContent="Falha na leitura do OCR.";
+ }finally{
+  if(worker){try{await worker.terminate();}catch(terminateError){console.warn("Falha ao encerrar worker OCR:",terminateError);}}
+  progress.hidden=true;
+ }
 }
 function initImporter(options){
  deps=options;$("#import-category").innerHTML=Object.keys(deps.app().categories).map(k=>'<option value="'+k+'">'+esc(deps.app().categories[k])+'</option>').join("");$("#import-category").value=deps.getCategory();

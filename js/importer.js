@@ -31,13 +31,126 @@ function collect(){return [...$("#preview-cards").querySelectorAll(".preview-car
 function fail(msg){$("#import-error").textContent=msg;$("#import-error").hidden=false;}
 function template(){const headers=cols(),o={};headers.forEach(([k])=>o[k]=k==="data_evento"?"2026-12-01":"Exemplo "+k);const ws=XLSX.utils.json_to_sheet([o],{header:headers.map(x=>x[0])});ws["!cols"]=headers.map(x=>({wch:Math.max(16,x[1].length+3)}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,cat());XLSX.writeFile(wb,"QuadroCong-modelo-"+cat()+".xlsx");}
 async function readSheet(file){try{const wb=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:true});const raw=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:""});if(!raw.length)throw Error("A planilha não contém registros.");showRows(raw.map(normalize));}catch(e){fail(e.message||"Erro ao ler planilha.");}}
-function parseOCR(text){
- const out=[];text.split(/\r?\n/).map(x=>x.trim()).filter(Boolean).forEach(line=>{const m=line.match(/\b\d{1,2}[\/.-]\d{1,2}(?:[\/.-]\d{2,4})?\b/);if(!m)return;const rest=line.replace(m[0],"").replace(/^\s*[-|:]\s*/,"");let p=rest.split(/\s{2,}|\t+|\s+\|\s+/).map(x=>x.trim()).filter(Boolean);if(p.length===1&&rest.includes("|"))p=rest.split("|").map(x=>x.trim());const d={};fields[cat()].forEach(([k],i)=>{if(p[i])d[k]=p[i];});out.push({data_evento:dateISO(m[0]),hora_evento:"",titulo:"",detalhes:d,observacao:d.observacao||""});});return out;
+const headerAliases={
+ data_evento:["data","datas","date"],
+ hora_evento:["hora","horario"],
+ dirigente:["dirigente"],local_saida:["local","localdesaida","territorio","territ"],
+ presidente:["presidente"],tesouros:["tesouros"],ministerio:["ministerio"],vida_crista:["vidacrista"],
+ estudo_dirigente:["dirigenteestudobiblico","estudodirigente"],estudo_leitor:["leitor","estudoleitor"],
+ orador:["orador"],congregacao_orador:["congregacao","congregacaodoorador"],tema:["tema"],
+ sentinela_dirigente:["sentinela","dirigentesentinela"],sentinela_leitor:["leitordasentinela"],
+ presidencia:["presidencia","presid"],suporte_video:["suportedevideo","video","jwlibrary"],
+ indicador_auditorio:["indicadorauditorio","auditorio"],indicador_entrada:["indicadorentrada","entrada"],
+ camera:["camera"],extras:["microfone","som"],periodo:["periodo"],equipe:["equipe","grupo"],
+ tarefa:["tarefa"],observacao:["observacao"],titulo:["titulo","atividade"]
+};
+const cleanEdge=s=>String(s||"").replace(/^[\s|_.:;,-]+|[\s|_.:;,-]+$/g,"").replace(/\s{2,}/g," ").trim();
+const normOCR=s=>String(s||"").toLocaleLowerCase("pt-BR").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]/g,"");
+function parseDateOCR(s){
+ const m=String(s||"").match(/\b(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})\b/);
+ if(!m)return null;
+ let day=Number(m[1]),month=Number(m[2]),year=Number(m[3]);if(year<100)year+=2000;
+ const d=new Date(year,month-1,day);
+ if(d.getFullYear()!==year||d.getMonth()!==month-1||d.getDate()!==day)return null;
+ return {iso:year+"-"+String(month).padStart(2,"0")+"-"+String(day).padStart(2,"0"),raw:m[0]};
+}
+function groupOCRLines(words){
+ const sorted=words.filter(w=>w?.bbox&&String(w.text||"").trim()).map(w=>({...w,_yc:(w.bbox.y0+w.bbox.y1)/2,_xc:(w.bbox.x0+w.bbox.x1)/2,_h:Math.max(1,w.bbox.y1-w.bbox.y0)})).sort((a,b)=>a._yc-b._yc||a._xc-b._xc);
+ const lines=[];
+ for(const word of sorted){
+  let best=null,bestDelta=Infinity;
+  for(const line of lines){const avg=line.words.reduce((s,w)=>s+w._yc,0)/line.words.length;const h=line.words.reduce((s,w)=>s+w._h,0)/line.words.length;const delta=Math.abs(word._yc-avg);if(delta<=Math.max(5,Math.min(h,word._h)*0.65)&&delta<bestDelta){best=line;bestDelta=delta;}}
+  if(!best)lines.push({words:[word]});else best.words.push(word);
+ }
+ return lines.map(line=>{line.words.sort((a,b)=>a._xc-b._xc);line.y=line.words.reduce((s,w)=>s+w._yc,0)/line.words.length;line.text=line.words.map(w=>w.text).join(" ");return line;}).sort((a,b)=>a.y-b.y);
+}
+function findHeaderColumns(lines){
+ const defs=[["data_evento",headerAliases.data_evento],...fields[cat()].map(([key])=>[key,headerAliases[key]||[key]])];
+ let best=null,bestCount=0;
+ for(const line of lines){
+  const tokens=line.words.map(w=>({w,n:normOCR(w.text)}));const found=[];
+  for(const [key,aliases] of defs){
+   let match=null;
+   for(const alias of aliases){
+    const target=normOCR(alias);if(!target)continue;
+    for(let i=0;i<tokens.length;i++){
+     let joined="",picked=[];
+     for(let j=i;j<Math.min(tokens.length,i+5);j++){joined+=tokens[j].n;picked.push(tokens[j].w);if(joined===target){match=picked;break;}if(!target.startsWith(joined))break;}
+     if(match)break;
+    }
+    if(match)break;
+   }
+   if(match){const x0=Math.min(...match.map(w=>w.bbox.x0)),x1=Math.max(...match.map(w=>w.bbox.x1));found.push({key,xCenter:(x0+x1)/2});}
+  }
+  const unique=found.filter((x,i)=>found.findIndex(y=>y.key===x.key)===i);
+  if(unique.length>bestCount){best=unique;bestCount=unique.length;}
+ }
+ return bestCount>=2?best.sort((a,b)=>a.xCenter-b.xCenter):[];
+}
+function inferColumnsFromGaps(lines){
+ const candidates=lines.filter(line=>parseDateOCR(line.text));
+ const gaps=[];
+ for(const line of candidates){const ws=line.words;for(let i=1;i<ws.length;i++){const gap=ws[i].bbox.x0-ws[i-1].bbox.x1;if(gap>0)gaps.push(gap);}}
+ gaps.sort((a,b)=>a-b);const median=gaps.length?gaps[Math.floor(gaps.length/2)]:0;
+ const threshold=Math.max(18,median*2.2);
+ const centers=[];
+ for(const line of candidates){
+  const ws=line.words;let group=[];
+  for(let i=0;i<ws.length;i++){
+   if(group.length&&ws[i].bbox.x0-ws[i-1].bbox.x1>threshold){const x0=Math.min(...group.map(w=>w.bbox.x0)),x1=Math.max(...group.map(w=>w.bbox.x1));centers.push((x0+x1)/2);group=[];}
+   group.push(ws[i]);
+  }
+  if(group.length){const x0=Math.min(...group.map(w=>w.bbox.x0)),x1=Math.max(...group.map(w=>w.bbox.x1));centers.push((x0+x1)/2);}
+ }
+ if(!centers.length)return [];
+ centers.sort((a,b)=>a-b);const clusters=[];
+ for(const x of centers){const last=clusters[clusters.length-1];if(last&&Math.abs(x-last.mean)<threshold){last.values.push(x);last.mean=last.values.reduce((s,v)=>s+v,0)/last.values.length;}else clusters.push({mean:x,values:[x]});}
+ const keys=["data_evento",...fields[cat()].map(x=>x[0])];
+ return clusters.slice(0,keys.length).map((x,i)=>({key:keys[i],xCenter:x.mean})).sort((a,b)=>a.xCenter-b.xCenter);
+}
+function cellsFromLine(line,columns){
+ const bounds=columns.map((c,i)=>({key:c.key,min:i===0?-Infinity:(columns[i-1].xCenter+c.xCenter)/2,max:i===columns.length-1?Infinity:(c.xCenter+columns[i+1].xCenter)/2}));
+ const cells={};bounds.forEach(b=>cells[b.key]=[]);
+ for(const word of line.words){const x=word._xc;const b=bounds.find(v=>x>=v.min&&x<v.max);if(b)cells[b.key].push(word.text);}
+ return Object.fromEntries(Object.entries(cells).map(([k,v])=>[k,cleanEdge(v.join(" "))]));
+}
+function parseOCRWords(words){
+ const lines=groupOCRLines(words);if(!lines.length)return [];
+ let columns=findHeaderColumns(lines);if(!columns.length)columns=inferColumnsFromGaps(lines);
+ if(!columns.some(c=>c.key==="data_evento"))columns=[{key:"data_evento",xCenter:lines.flatMap(l=>l.words).reduce((m,w)=>Math.min(m,w.bbox.x0),Infinity)},...columns].sort((a,b)=>a.xCenter-b.xCenter);
+ const out=[];
+ for(const line of lines){
+  const date=parseDateOCR(line.text);if(!date)continue;
+  const cells=cellsFromLine(line,columns);const details={};
+  fields[cat()].forEach(([key])=>{const value=cleanEdge(cells[key]);if(value)details[key]=value;});
+  out.push({data_evento:date.iso,hora_evento:cleanEdge(cells.hora_evento),titulo:cleanEdge(cells.titulo),detalhes:details,observacao:details.observacao||""});
+ }
+ return out;
+}
+async function preprocessImage(file){
+ const bitmap=await createImageBitmap(file);const scale=bitmap.width<1800?2:1;
+ const canvas=document.createElement("canvas");canvas.width=Math.round(bitmap.width*scale);canvas.height=Math.round(bitmap.height*scale);
+ const ctx=canvas.getContext("2d",{willReadFrequently:true});ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close?.();
+ const image=ctx.getImageData(0,0,canvas.width,canvas.height),data=image.data;
+ for(let i=0;i<data.length;i+=4){
+  const gray=0.299*data[i]+0.587*data[i+1]+0.114*data[i+2];
+  // Limiar adaptativo suave: preserva traços escuros e remove linhas cinzas claras.
+  const threshold=gray<150?0:gray>218?255:Math.round((gray-150)/68*255);
+  data[i]=data[i+1]=data[i+2]=threshold;data[i+3]=255;
+ }
+ ctx.putImageData(image,0,0);
+ return canvas;
 }
 async function readImage(file){
  $("#ocr-progress-wrap").hidden=false;$("#ocr-progress").value=0;$("#ocr-percent").textContent="0%";
- try{const result=await Tesseract.recognize(file,"por",{logger:m=>{if(m.status)$("#ocr-status").textContent=m.status;if(m.progress!=null){const n=Math.round(m.progress*100);$("#ocr-progress").value=n;$("#ocr-percent").textContent=n+"%";}}});const found=parseOCR(result.data.text||"");if(!found.length)throw Error("Não encontrei linhas com datas. Tente uma imagem mais nítida ou use a planilha.");showRows(found);}
- catch(e){fail(e.message||"Falha no OCR.");}
+ try{
+  $("#ocr-status").textContent="Preparando imagem…";
+  const canvas=await preprocessImage(file);
+  const result=await Tesseract.recognize(canvas,"por",{logger:m=>{if(m.status)$("#ocr-status").textContent=m.status;if(m.progress!=null){const n=Math.round(m.progress*100);$("#ocr-progress").value=n;$("#ocr-percent").textContent=n+"%";}}});
+  const found=parseOCRWords(result.data.words||[]);
+  if(!found.length)throw Error("Não encontrei linhas com datas e colunas. Confira a nitidez da imagem ou use a planilha.");
+  showRows(found);
+ }catch(e){fail(e.message||"Falha no OCR.");}
 }
 function initImporter(options){
  deps=options;$("#import-category").innerHTML=Object.keys(deps.app().categories).map(k=>'<option value="'+k+'">'+esc(deps.app().categories[k])+'</option>').join("");$("#import-category").value=deps.getCategory();

@@ -207,7 +207,7 @@ function locateMechanicalHeader(result){
    for(let i=0;i<tokens.length&&!hit;i++){
     for(const pattern of patterns){
      if(pattern.test(tokens[i].n)){hit=tokens[i].w;break;}
-     if(key==="suporte_video"&&tokens[i].n==="suporte"&&tokens[i+1]&&/^(video|vipeo)$/.test(tokens[i+1].n)){hit={bbox:{x0:tokens[i].w.bbox.x0,x1:tokens[i+1].w.bbox.x1}};break;}
+     if(key==="suporte_video"&&tokens[i].n==="suporte"){const next=tokens[i+1]?.n==="de"?tokens[i+2]:tokens[i+1];if(next&&/^(video|vipeo)$/.test(next.n)){hit={bbox:{x0:tokens[i].w.bbox.x0,x1:next.w.bbox.x1}};break;}}
      if(key==="indicador_auditorio"&&tokens[i].n==="indicador"&&tokens[i+1]?.n==="auditorio"){hit=tokens[i+1].w;break;}
      if(key==="indicador_entrada"&&tokens[i].n==="indicador"&&tokens[i+1]?.n==="entrada"){hit=tokens[i+1].w;break;}
     }

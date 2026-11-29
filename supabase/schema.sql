@@ -238,6 +238,65 @@ begin
  return a;
 end;
 $$;
+
+create or replace function public.quadrocong_salvar_lote(p_codigo text,p_pin text,p_categoria text,p_itens jsonb)
+returns integer
+language plpgsql security definer set search_path=pg_catalog,quadrocong,extensions
+as $
+declare
+ v quadrocong.congregacoes%rowtype;
+ n integer := 0;
+begin
+ select c.* into v from quadrocong.congregacoes as c
+ where c.codigo_acesso=lower(trim(p_codigo)) and c.ativo=true limit 1;
+ if not found or p_pin is null or v.pin_hash<>crypt(p_pin,v.pin_hash) then
+  raise exception 'Código ou PIN inválido.' using errcode='28000';
+ end if;
+ if p_categoria not in ('campo','reuniao_meio_semana','fim_de_semana','designacoes_mecanicas','escalas') then
+  raise exception 'Categoria inválida.';
+ end if;
+ if jsonb_typeof(p_itens)<>'array' or jsonb_array_length(p_itens)=0 then
+  raise exception 'A lista de itens está vazia ou inválida.';
+ end if;
+ if exists (
+  select 1 from jsonb_array_elements(p_itens) as x(item)
+  where nullif(x.item->>'data_evento','') is null
+     or (x.item->>'data_evento') !~ '^\d{4}-\d{2}-\d{2}
+revoke all on function public.quadrocong_listar_itens(text,text) from public;
+revoke all on function public.quadrocong_autenticar_admin(text,text) from public;
+revoke all on function public.quadrocong_salvar_item(text,text,jsonb) from public;
+revoke all on function public.quadrocong_excluir_item(text,text,uuid) from public;
+revoke all on function public.quadrocong_duplicar_semana(text,text,text) from public;
+revoke all on function public.quadrocong_atualizar_abas(text,text,jsonb) from public;
+revoke all on function public.quadrocong_salvar_lote(text,text,text,jsonb) from public;
+grant execute on function public.quadrocong_obter_publica(text) to anon,authenticated;
+grant execute on function public.quadrocong_listar_itens(text,text) to anon,authenticated;
+grant execute on function public.quadrocong_autenticar_admin(text,text) to anon,authenticated;
+grant execute on function public.quadrocong_salvar_item(text,text,jsonb) to anon,authenticated;
+grant execute on function public.quadrocong_excluir_item(text,text,uuid) to anon,authenticated;
+grant execute on function public.quadrocong_duplicar_semana(text,text,text) to anon,authenticated;
+grant execute on function public.quadrocong_atualizar_abas(text,text,jsonb) to anon,authenticated;
+grant execute on function public.quadrocong_salvar_lote(text,text,text,jsonb) to anon,authenticated;
+
+insert into quadrocong.congregacoes(codigo_acesso,nome,cidade_uf,pin_hash)
+values('ls-itaperuna','Congregação LS Itaperuna - RJ','Itaperuna - RJ',crypt('1234',gen_salt('bf')))
+on conflict(codigo_acesso) do nothing;
+commit;
+
+ ) then
+  raise exception 'Todos os itens precisam conter data válida no formato AAAA-MM-DD.';
+ end if;
+ insert into quadrocong.programacao_itens
+  (congregacao_id,categoria,data_evento,hora_evento,titulo,detalhes,observacao)
+ select v.id,p_categoria,(x.item->>'data_evento')::date,
+        nullif(x.item->>'hora_evento',''),nullif(x.item->>'titulo',''),
+        coalesce(x.item->'detalhes','{}'::jsonb),nullif(x.item->>'observacao','')
+ from jsonb_array_elements(p_itens) as x(item);
+ get diagnostics n=row_count;
+ return n;
+end;
+$;
+
 revoke all on function public.quadrocong_obter_publica(text) from public;
 revoke all on function public.quadrocong_listar_itens(text,text) from public;
 revoke all on function public.quadrocong_autenticar_admin(text,text) from public;

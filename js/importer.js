@@ -285,7 +285,7 @@ async function readCell(sourceCanvas,x0,y0,x1,y1,worker){
  let dark=0;
  for(let i=0;i<pixels.length;i+=4)if((pixels[i]+pixels[i+1]+pixels[i+2])/3<185)dark++;
  if(dark<3)return "";
- const scale=2.5,pad=24,w=right-left,h=bottom-top;
+ const scale=3,pad=24,w=right-left,h=bottom-top;
  const cellCanvas=document.createElement("canvas");
  cellCanvas.width=Math.ceil(w*scale)+pad*2;cellCanvas.height=Math.ceil(h*scale)+pad*2;
  const cellCtx=cellCanvas.getContext("2d");
@@ -294,7 +294,8 @@ async function readCell(sourceCanvas,x0,y0,x1,y1,worker){
  cellCtx.drawImage(sourceCanvas,left,top,w,h,pad,pad,w*scale,h*scale);
  await worker.setParameters({tessedit_pageseg_mode:"7"});
  const result=await worker.recognize(cellCanvas.toDataURL("image/png"));
- return cleanEdge(result.data?.text||"");
+ // Corrige a confusão recorrente do OCR entre o nome "Felipe" e "Felpe".
+ return cleanEdge(result.data?.text||"").replace(/\\bFelpe\\b/gi,"Felipe");
 }
 async function readMechanicalGrid(worker,canvas,grid){
  const {rows:rowBounds,cols:colBounds}=grid;

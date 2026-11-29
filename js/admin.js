@@ -8,10 +8,11 @@ function clear(id){$(id).hidden=true;}
 function category(){return $("#admin-category").value;}
 function renderTabs(){const active=app().congregation.abas_ativas||{};$("#tab-settings").innerHTML=Object.entries(app().categories).map(([k,v])=>'<label class="tab-check"><input type="checkbox" data-tab="'+k+'" '+(active[k]===true?"checked":"")+'> '+esc(v)+'</label>').join("");}
 function renderItems(){const list=app().items.filter(x=>x.categoria===category());$("#admin-items").innerHTML=list.length?list.map(i=>'<div class="admin-item"><span><strong>'+esc(app().dateText(i.data_evento))+'</strong>'+(i.titulo?" · "+esc(i.titulo):"")+'</span><span class="admin-item-actions"><button class="small-action" data-edit="'+i.id+'" type="button" aria-label="Editar"><i class="fa-solid fa-pen"></i></button><button class="small-action" data-delete="'+i.id+'" type="button" aria-label="Excluir"><i class="fa-solid fa-trash"></i></button></span></div>').join(""):"<p class='muted'>Nenhum item cadastrado nesta categoria.</p>";}
+function todayISO(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
 function input(label,key,value,type="text",full=false){return '<div class="field-wrap '+(full?"full":"")+'"><label for="field-'+key+'">'+label+'</label><input id="field-'+key+'" data-field="'+key+'" type="'+type+'" value="'+esc(value||"")+'" '+(key==="data_evento"?"required":"")+'></div>';}
 function buildForm(item){
  const cat=item?.categoria||category(),d=item?.detalhes||{};$("#item-id").value=item?.id||"";$("#item-form-title").textContent=item?"Editar item":"Novo item";
- let html=input("Data","data_evento",item?.data_evento||new Date().toLocaleDateString("en-CA"),"date")+input("Horário (opcional)","hora_evento",item?.hora_evento)+input("Título (opcional)","titulo",item?.titulo,"text",true);
+ let html=input("Data","data_evento",item?.data_evento||todayISO(),"date")+input("Horário (opcional)","hora_evento",item?.hora_evento)+input("Título (opcional)","titulo",item?.titulo,"text",true);
  app().fields[cat].forEach(f=>{if(f[0]!=="observacao")html+=input(f[1],f[0],d[f[0]],"text",cat==="designacoes_mecanicas");});
  html+='<div class="field-wrap full"><label for="field-observacao">Observação</label><textarea id="field-observacao" data-field="observacao" rows="2">'+esc(item?.observacao||"")+'</textarea></div>';
  $("#dynamic-fields").innerHTML=html;$("#item-form").hidden=false;

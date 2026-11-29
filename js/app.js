@@ -19,20 +19,19 @@ function loading(v){$("#loading-state").hidden=!v;}
 function getCode(){return new URLSearchParams(location.search).get("c")?.trim().toLowerCase()||localStorage.getItem("quadrocong_codigo")||"";}
 function showEntry(){$("#entry-screen").hidden=false;$("#public-screen").hidden=true;loading(false);}
 function cardText(i){const d=i.detalhes||{};const p=[CATEGORIES[i.categoria],dateText(i.data_evento),i.hora_evento,i.titulo];Object.entries(d).forEach(([k,v])=>{if(v){const f=FIELDS[i.categoria].find(x=>x[0]===k);p.push((f?f[1]:k)+": "+v);}});if(i.observacao)p.push(i.observacao);return p.filter(Boolean).join("\n");}
-function seal(date){if(date===today())return '<span class="date-seal">HOJE</span>';if(date>today())return '<span class="date-seal next">PRÓXIMO</span>';return "";}
+function seal(date,id){if(date===today())return '<span class="date-seal">HOJE</span>';const next=items.filter(x=>x.categoria===activeCategory&&x.data_evento>today()).sort((a,b)=>a.data_evento.localeCompare(b.data_evento))[0];if(next&&next.id===id)return '<span class="date-seal next">PRÓXIMO</span>';return "";}
 function renderCard(i){
  const d=i.detalhes||{},mechanical=i.categoria==="designacoes_mecanicas";
  let body="";
  if(mechanical){body='<div class="mechanical-grid">'+Object.entries(d).filter(x=>x[1]).map(([k,v])=>{const f=FIELDS[i.categoria].find(x=>x[0]===k);return '<div class="mechanical-item"><i class="fa-solid '+(f?f[2]:"fa-circle-info")+'"></i><span><strong>'+esc(f?f[1]:k)+'</strong>'+esc(v)+'</span></div>';}).join("")+'</div>';}
  else {const rows=Object.entries(d).filter(x=>x[1]).map(([k,v])=>{const f=FIELDS[i.categoria].find(x=>x[0]===k);return '<div class="detail-row"><i class="fa-solid '+(f?f[2]:"fa-circle-info")+'"></i><span><strong>'+esc(f?f[1]:k)+':</strong> '+esc(v)+'</span></div>';}).join("");body='<div class="detail-list">'+rows+(i.observacao?'<div class="detail-row"><i class="fa-solid fa-note-sticky"></i><span><strong>Observação:</strong> '+esc(i.observacao)+'</span></div>':"")+'</div>';}
- return '<article class="program-card card"><div class="program-date"><span class="date-main">'+esc(dateText(i.data_evento))+(i.hora_evento?" · "+esc(i.hora_evento):"")+'</span>'+seal(i.data_evento)+'</div>'+(i.titulo?'<h3>'+esc(i.titulo)+'</h3>':"")+body+'<div class="card-footer"><button class="share-button" type="button" data-share="'+esc(i.id)+'"><i class="fa-brands fa-whatsapp"></i> Compartilhar no WhatsApp</button></div></article>';
+ return '<article class="program-card card"><div class="program-date"><span class="date-main">'+esc(dateText(i.data_evento))+(i.hora_evento?" · "+esc(i.hora_evento):"")+'</span>'+seal(i.data_evento,i.id)+'</div>'+(i.titulo?'<h3>'+esc(i.titulo)+'</h3>':"")+body+'<div class="card-footer"><button class="share-button" type="button" data-share="'+esc(i.id)+'"><i class="fa-brands fa-whatsapp"></i> Compartilhar no WhatsApp</button></div></article>';
 }
 function render(){const q=$("#search-input").value.trim().toLocaleLowerCase("pt-BR");const shown=items.filter(i=>i.categoria===activeCategory&&cardText(i).toLocaleLowerCase("pt-BR").includes(q));$("#program-list").innerHTML=shown.map(renderCard).join("");$("#empty-state").hidden=shown.length>0;}
 function renderTabs(){
  const keys=Object.keys(CATEGORIES).filter(k=>congregation.abas_ativas?.[k]===true);
  if(!keys.includes(activeCategory))activeCategory=keys[0]||null;
  $("#category-tabs").innerHTML=keys.map(k=>'<button type="button" class="tab-button '+(k===activeCategory?"active":"")+'" data-category="'+k+'">'+esc(CATEGORIES[k])+'</button>').join("");
- $("#admin-category").innerHTML=keys.map(k=>'<option value="'+k+'">'+esc(CATEGORIES[k])+'</option>').join("");
  $("#category-tabs").querySelectorAll("[data-category]").forEach(b=>b.addEventListener("click",()=>{activeCategory=b.dataset.category;renderTabs();render();}));
 }
 async function loadItems(){const r=await supabase.rpc("quadrocong_listar_itens",{p_codigo:congregation.codigo_acesso,p_categoria:null});if(r.error)throw r.error;items=r.data||[];renderTabs();render();}

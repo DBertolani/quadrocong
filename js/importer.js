@@ -29,6 +29,22 @@ function render(){
 }
 function collect(){return [...$("#preview-cards").querySelectorAll(".preview-card")].map(card=>{const d={},r={data_evento:"",hora_evento:"",titulo:"",observacao:"",detalhes:d};card.querySelectorAll("[data-key]").forEach(el=>{const k=el.dataset.key;if(["data_evento","hora_evento","titulo","observacao"].includes(k))r[k]=el.value.trim();else if(el.value.trim())d[k]=el.value.trim();});return r;});}
 function fail(msg){$("#import-error").textContent=msg;$("#import-error").hidden=false;}
+function statusBox(message,kind="info",raw=null){
+ const box=$("#importerStatusBox");if(!box)return;
+ box.hidden=false;box.style.display="block";
+ const colors={info:"#e8f1f5",error:"#fff0ed",warning:"#fff7df",success:"#eaf7ef"};
+ const borders={info:"#8ab4c5",error:"#d94b3d",warning:"#d9a52e",success:"#31945b"};
+ box.style.cssText+=";display:block;padding:12px;margin:12px 0;border:1px solid "+borders[kind]+";border-left:5px solid "+borders[kind]+";border-radius:8px;background:"+colors[kind]+";color:#24343b;white-space:normal";
+ box.replaceChildren();
+ const p=document.createElement("p");p.textContent=message;p.style.margin="0";p.style.fontWeight="600";box.append(p);
+ if(kind==="error"||kind==="warning"){
+  const details=document.createElement("details");details.style.marginTop="10px";
+  const summary=document.createElement("summary");summary.textContent="Ver texto bruto lido pelo OCR";summary.style.cursor="pointer";
+  const pre=document.createElement("pre");pre.textContent=raw||"Nenhum texto bruto foi retornado pelo OCR.";pre.style.cssText="white-space:pre-wrap;overflow-wrap:anywhere;max-height:240px;overflow:auto;margin-top:8px";
+  details.append(summary,pre);box.append(details);
+ }
+}
+function clearStatus(){const box=$("#importerStatusBox");if(box){box.hidden=true;box.style.display="none";box.replaceChildren();}}
 function template(){const headers=cols(),o={};headers.forEach(([k])=>o[k]=k==="data_evento"?"2026-12-01":"Exemplo "+k);const ws=XLSX.utils.json_to_sheet([o],{header:headers.map(x=>x[0])});ws["!cols"]=headers.map(x=>({wch:Math.max(16,x[1].length+3)}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,cat());XLSX.writeFile(wb,"QuadroCong-modelo-"+cat()+".xlsx");}
 async function readSheet(file){try{const wb=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:true});const raw=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:""});if(!raw.length)throw Error("A planilha não contém registros.");showRows(raw.map(normalize));}catch(e){fail(e.message||"Erro ao ler planilha.");}}
 const headerAliases={
@@ -88,25 +104,22 @@ function findHeaderColumns(lines){
  return bestCount>=2?best.sort((a,b)=>a.xCenter-b.xCenter):[];
 }
 function inferColumnsFromGaps(lines){
+ const keys=["data_evento",...fields[cat()].map(x=>x[0])];
  const candidates=lines.filter(line=>parseDateOCR(line.text));
- const gaps=[];
- for(const line of candidates){const ws=line.words;for(let i=1;i<ws.length;i++){const gap=ws[i].bbox.x0-ws[i-1].bbox.x1;if(gap>0)gaps.push(gap);}}
- gaps.sort((a,b)=>a-b);const median=gaps.length?gaps[Math.floor(gaps.length/2)]:0;
- const threshold=Math.max(18,median*2.2);
+ if(!candidates.length)return [];
  const centers=[];
  for(const line of candidates){
-  const ws=line.words;let group=[];
-  for(let i=0;i<ws.length;i++){
-   if(group.length&&ws[i].bbox.x0-ws[i-1].bbox.x1>threshold){const x0=Math.min(...group.map(w=>w.bbox.x0)),x1=Math.max(...group.map(w=>w.bbox.x1));centers.push((x0+x1)/2);group=[];}
-   group.push(ws[i]);
-  }
-  if(group.length){const x0=Math.min(...group.map(w=>w.bbox.x0)),x1=Math.max(...group.map(w=>w.bbox.x1));centers.push((x0+x1)/2);}
+  const ws=[...line.words].sort((a,b)=>a.bbox.x0-b.bbox.x0);
+  const avgHeight=ws.reduce((sum,w)=>sum+Math.max(1,w.bbox.y1-w.bbox.y0),0)/ws.length;
+  const threshold=avgHeight*1.8;let cell=[];
+  const flush=()=>{if(!cell.length)return;const x0=Math.min(...cell.map(w=>w.bbox.x0)),x1=Math.max(...cell.map(w=>w.bbox.x1));centers.push((x0+x1)/2);cell=[];};
+  ws.forEach((word,i)=>{if(i&&word.bbox.x0-ws[i-1].bbox.x1>threshold)flush();cell.push(word);});flush();
  }
  if(!centers.length)return [];
- centers.sort((a,b)=>a-b);const clusters=[];
- for(const x of centers){const last=clusters[clusters.length-1];if(last&&Math.abs(x-last.mean)<threshold){last.values.push(x);last.mean=last.values.reduce((s,v)=>s+v,0)/last.values.length;}else clusters.push({mean:x,values:[x]});}
- const keys=["data_evento",...fields[cat()].map(x=>x[0])];
- return clusters.slice(0,keys.length).map((x,i)=>({key:keys[i],xCenter:x.mean})).sort((a,b)=>a.xCenter-b.xCenter);
+ centers.sort((a,b)=>a-b);
+ const clusters=[];
+ for(const x of centers){const last=clusters[clusters.length-1];if(last&&Math.abs(x-last.mean)<24){last.values.push(x);last.mean=last.values.reduce((a,b)=>a+b,0)/last.values.length;}else clusters.push({mean:x,values:[x]});}
+ return clusters.slice(0,keys.length).map((c,i)=>({key:keys[i],xCenter:c.mean}));
 }
 function cellsFromLine(line,columns){
  const bounds=columns.map((c,i)=>({key:c.key,min:i===0?-Infinity:(columns[i-1].xCenter+c.xCenter)/2,max:i===columns.length-1?Infinity:(c.xCenter+columns[i+1].xCenter)/2}));
@@ -116,27 +129,46 @@ function cellsFromLine(line,columns){
 }
 function parseOCRWords(words){
  const lines=groupOCRLines(words);if(!lines.length)return [];
- let columns=findHeaderColumns(lines);if(!columns.length)columns=inferColumnsFromGaps(lines);
- if(!columns.some(c=>c.key==="data_evento"))columns=[{key:"data_evento",xCenter:lines.flatMap(l=>l.words).reduce((m,w)=>Math.min(m,w.bbox.x0),Infinity)},...columns].sort((a,b)=>a.xCenter-b.xCenter);
+ const headers=findHeaderColumns(lines);
  const out=[];
  for(const line of lines){
   const date=parseDateOCR(line.text);if(!date)continue;
-  const cells=cellsFromLine(line,columns);const details={};
-  fields[cat()].forEach(([key])=>{const value=cleanEdge(cells[key]);if(value)details[key]=value;});
-  out.push({data_evento:date.iso,hora_evento:cleanEdge(cells.hora_evento),titulo:cleanEdge(cells.titulo),detalhes:details,observacao:details.observacao||""});
+  const ordered=[...line.words].sort((a,b)=>a.bbox.x0-b.bbox.x0);
+  const avgHeight=ordered.reduce((sum,w)=>sum+Math.max(1,w.bbox.y1-w.bbox.y0),0)/ordered.length;
+  const threshold=avgHeight*1.8;const cells=[];let current=[];
+  const flush=()=>{if(current.length){cells.push({text:cleanEdge(current.map(w=>w.text).join(" ")),x0:Math.min(...current.map(w=>w.bbox.x0)),x1:Math.max(...current.map(w=>w.bbox.x1))});current=[];}};
+  ordered.forEach((word,i)=>{if(i&&word.bbox.x0-ordered[i-1].bbox.x1>threshold)flush();current.push(word);});flush();
+  const dateIndex=cells.findIndex(c=>parseDateOCR(c.text));
+  const valueCells=cells.slice(dateIndex>=0?dateIndex+1:0);
+  const details={};
+  if(cat()==="designacoes_mecanicas"){
+   const keys=["presidencia","suporte_video","indicador_auditorio","indicador_entrada","camera"];
+   if(headers.length){
+    const mapped=cellsFromLine(line,headers);
+    keys.forEach(key=>{const v=cleanEdge(mapped[key]);if(v)details[key]=v;});
+   }else keys.forEach((key,i)=>{const v=valueCells[i]?.text;if(v)details[key]=v;});
+  }else{
+   const columns=headers.length?headers:inferColumnsFromGaps(lines);
+   if(columns.length){
+    const mapped=cellsFromLine(line,columns);
+    fields[cat()].forEach(([key])=>{const v=cleanEdge(mapped[key]);if(v)details[key]=v;});
+   }else fields[cat()].forEach(([key],i)=>{const v=valueCells[i]?.text;if(v)details[key]=v;});
+  }
+  out.push({data_evento:date.iso,hora_evento:"",titulo:"",detalhes:details,observacao:details.observacao||""});
  }
  return out;
 }
 async function preprocessImage(file){
- const bitmap=await createImageBitmap(file);const scale=bitmap.width<1800?2:1;
+ const bitmap=await createImageBitmap(file);
+ const scale=bitmap.width<1800?1800/bitmap.width:1;
  const canvas=document.createElement("canvas");canvas.width=Math.round(bitmap.width*scale);canvas.height=Math.round(bitmap.height*scale);
- const ctx=canvas.getContext("2d",{willReadFrequently:true});ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close?.();
+ const ctx=canvas.getContext("2d",{willReadFrequently:true});
+ ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality="high";ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);bitmap.close?.();
  const image=ctx.getImageData(0,0,canvas.width,canvas.height),data=image.data;
  for(let i=0;i<data.length;i+=4){
   const gray=0.299*data[i]+0.587*data[i+1]+0.114*data[i+2];
-  // Limiar adaptativo suave: preserva traços escuros e remove linhas cinzas claras.
-  const threshold=gray<150?0:gray>218?255:Math.round((gray-150)/68*255);
-  data[i]=data[i+1]=data[i+2]=threshold;data[i+3]=255;
+  const enhanced=Math.max(0,Math.min(255,(gray-128)*1.12+128));
+  data[i]=data[i+1]=data[i+2]=enhanced;data[i+3]=255;
  }
  ctx.putImageData(image,0,0);
  return canvas;
@@ -155,37 +187,36 @@ function parseOCRTextFallback(text){
  return out;
 }
 async function readImage(file){
- const progress=$("#ocr-progress-wrap");
- let worker=null;
- $("#import-error").hidden=true;
- progress.hidden=false;$("#ocr-progress").value=0;$("#ocr-percent").textContent="0%";
+ const progress=$("#ocr-progress-wrap");let worker=null,rawText="";
+ $("#import-error").hidden=true;clearStatus();progress.hidden=false;$("#ocr-progress").value=0;$("#ocr-percent").textContent="0%";
  try{
-  $("#ocr-status").textContent="Preparando imagem…";
-  const canvas=await preprocessImage(file);
+  statusBox("1/3 Preparando imagem...","info");
+  $("#ocr-status").textContent="1/3 Preparando imagem...";
+  const canvas=await preprocessImage(file);const dataUrl=canvas.toDataURL("image/png");
   const logger=m=>{
    if(m.status)$("#ocr-status").textContent=m.status;
-   if(m.progress!=null){const n=Math.round(m.progress*100);$("#ocr-progress").value=n;$("#ocr-percent").textContent=n+"%";}
+   if(m.progress!=null){const n=Math.round(m.progress*100);$("#ocr-progress").value=n;$("#ocr-percent").textContent=n+"%";statusBox("2/3 Lendo texto ("+n+"%)...","info");}
   };
   worker=await Tesseract.createWorker("por",1,{logger});
-  const result=await worker.recognize(canvas,{}, {blocks:true});
+  const result=await worker.recognize(dataUrl,{}, {text:true,blocks:true});
+  rawText=result.data?.text||"";
+  statusBox("3/3 Organizando colunas...","info");
   const words=[];
-  for(const block of (result.data?.blocks||[])){
-   for(const para of (block.paragraphs||[])){
-    for(const line of (para.lines||[])){
-     for(const word of (line.words||[])){
-      if(word&&word.text&&word.text.trim()&&word.bbox)words.push(word);
-     }
-    }
-   }
-  }
+  for(const block of (result.data?.blocks||[]))for(const para of (block.paragraphs||[]))for(const line of (para.lines||[]))for(const word of (line.words||[]))if(word?.text?.trim()&&word.bbox)words.push(word);
   let found=words.length?parseOCRWords(words):[];
-  if(!found.length)found=parseOCRTextFallback(result.data?.text||"");
-  if(!found.length)throw new Error("O OCR terminou, mas não encontrou nenhuma linha com data válida. Tente uma imagem mais nítida ou importe uma planilha.");
+  if(!found.length)found=parseOCRTextFallback(rawText);
+  if(!found.length){
+   const reason=rawText.trim()?"O OCR leu o texto, mas não conseguiu identificar registros com datas válidas (dd/mm/aaaa).":"O Tesseract terminou sem retornar texto. Verifique a nitidez, orientação e contraste da imagem.";
+   statusBox(reason,"warning",rawText);fail(reason);return;
+  }
   showRows(found);
+  const preview=$("#import-preview");preview.hidden=false;preview.style.display="block";
+  statusBox("Leitura concluída: "+found.length+" registro(s) encontrado(s). Revise os cards antes de publicar.","success");
   $("#ocr-status").textContent="Leitura concluída: "+found.length+" linha(s) encontrada(s).";
  }catch(err){
-  const message=err?.message||"Ocorreu uma falha inesperada durante a leitura da imagem.";
-  fail("Não foi possível concluir a leitura da imagem. "+message);
+  const message=err?.message||String(err)||"Falha inesperada durante o OCR.";
+  fail("Não foi possível concluir a leitura da imagem: "+message);
+  statusBox("Falha no OCR: "+message,"error",rawText);
   $("#ocr-status").textContent="Falha na leitura do OCR.";
  }finally{
   if(worker){try{await worker.terminate();}catch(terminateError){console.warn("Falha ao encerrar worker OCR:",terminateError);}}
@@ -199,8 +230,8 @@ function initImporter(options){
  $("#import-category").addEventListener("change",()=>{rows=[];render();});
  document.querySelectorAll("[data-import-tab]").forEach(b=>b.addEventListener("click",()=>{const t=b.dataset.importTab;document.querySelectorAll("[data-import-tab]").forEach(x=>x.classList.toggle("active",x===b));$("#import-sheet-panel").hidden=t!=="sheet";$("#import-image-panel").hidden=t!=="image";}));
  $("#download-template").addEventListener("click",template);
- $("#sheet-file").addEventListener("change",e=>{if(e.target.files[0])readSheet(e.target.files[0]);e.target.value="";});
- $("#image-file").addEventListener("change",e=>{if(e.target.files[0])readImage(e.target.files[0]);e.target.value="";});
+ $("#sheet-file").addEventListener("change",e=>{e.preventDefault();e.stopPropagation();const file=e.currentTarget.files?.[0];if(file)readSheet(file);});
+ $("#image-file").addEventListener("change",e=>{e.preventDefault();e.stopPropagation();const file=e.currentTarget.files?.[0];if(file)readImage(file);});
  $("#importer-dialog").addEventListener("paste",e=>{const it=[...(e.clipboardData?.items||[])].find(x=>x.type.startsWith("image/"));if(it){e.preventDefault();readImage(it.getAsFile());}});
  $("#preview-cards").addEventListener("click",e=>{const b=e.target.closest("[data-remove]");if(b){rows=collect();rows.splice(Number(b.dataset.remove),1);render();}});
  $("#preview-cards").addEventListener("change",()=>{rows=collect();});

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#123b4a">
+  <meta name="description" content="Quadro de programação e designações da congregação.">
+  <title>QuadroCong</title>
+  <link rel="stylesheet" href="css/style.css">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script type="module" src="js/app.js"></script>
+  <script type="module" src="js/admin.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="QuadroCong início"><span class="brand-mark"><i class="fa-solid fa-calendar-check"></i></span><span>Quadro<span class="brand-light">Cong</span></span></a>
+      <button class="icon-button lock-button" id="open-admin" type="button" aria-label="Área do Responsável" title="Área do Responsável"><i class="fa-solid fa-lock"></i></button>
+    </header>
+
+    <main>
+      <section id="entry-screen" class="entry-screen card" hidden>
+        <div class="entry-icon"><i class="fa-solid fa-people-group"></i></div>
+        <p class="eyebrow">QUADRO DA CONGREGAÇÃO</p>
+        <h1>Encontre sua programação</h1>
+        <p class="muted">Informe o código de acesso fornecido pelo responsável da congregação.</p>
+        <form id="code-form" class="code-form">
+          <label for="congregation-code">Código da congregação</label>
+          <div class="input-action"><input id="congregation-code" name="codigo" autocomplete="off" placeholder="Ex.: ls-itaperuna" required><button class="primary-button" type="submit">Acessar <i class="fa-solid fa-arrow-right"></i></button></div>
+        </form>
+      </section>
+
+      <section id="public-screen" hidden>
+        <div class="congregation-heading">
+          <div><p class="eyebrow">PROGRAMAÇÃO</p><h1 id="congregation-name">Quadro da Congregação</h1><p id="congregation-location" class="muted"></p></div>
+          <span class="live-indicator"><span></span> Atualizado</span>
+        </div>
+        <div class="toolbar card">
+          <label class="search-box"><i class="fa-solid fa-magnifying-glass"></i><input id="search-input" type="search" placeholder="Buscar nome, atividade ou local..." aria-label="Buscar na programação"></label>
+          <nav id="category-tabs" class="category-tabs" aria-label="Categorias da programação"></nav>
+        </div>
+        <div id="program-list" class="program-list" aria-live="polite"></div>
+        <div id="empty-state" class="empty-state card" hidden><i class="fa-regular fa-calendar-xmark"></i><h2>Nenhuma programação encontrada</h2><p class="muted">Não há itens nesta aba ou a busca não encontrou resultados.</p></div>
+      </section>
+      <div id="loading-state" class="loading-state" role="status"><span class="spinner"></span><p>Carregando programação...</p></div>
+      <div id="app-message" class="message" role="status" hidden></div>
+    </main>
+
+    <footer><p>QuadroCong <span aria-hidden="true">·</span> Organização interna da congregação</p><p>Em conformidade com a LGPD: exiba somente primeiros nomes e informações de escala necessárias à organização.</p></footer>
+  </div>
+
+  <dialog id="admin-dialog" class="modal">
+    <div class="modal-header"><div><p class="eyebrow">ACESSO RESTRITO</p><h2>Área do Responsável</h2></div><button class="icon-button" id="close-admin" type="button" aria-label="Fechar"><i class="fa-solid fa-xmark"></i></button></div>
+    <form id="admin-login-form" class="form-stack">
+      <label for="admin-code">Código da congregação</label><input id="admin-code" name="codigo" required autocomplete="username" placeholder="Código de acesso">
+      <label for="admin-pin">PIN do responsável</label><input id="admin-pin" name="pin" type="password" inputmode="numeric" autocomplete="current-password" required placeholder="Digite seu PIN">
+      <button class="primary-button full-width" type="submit">Entrar <i class="fa-solid fa-arrow-right"></i></button>
+      <p id="login-error" class="form-error" hidden></p>
+    </form>
+    <section id="admin-panel" hidden>
+      <div class="admin-welcome"><h3 id="admin-congregation-name"></h3><p class="muted">Gerencie as abas e a programação publicada.</p></div>
+      <section class="admin-section"><h3>Abas visíveis</h3><div id="tab-settings" class="tab-settings"></div><button id="save-tabs" class="secondary-button" type="button">Salvar abas visíveis</button></section>
+      <section class="admin-section"><div class="section-heading"><h3>Programação</h3><button id="new-item" class="primary-button compact" type="button"><i class="fa-solid fa-plus"></i> Novo item</button></div>
+        <div class="form-stack"><label for="admin-category">Categoria</label><select id="admin-category"></select><button id="duplicate-week" class="secondary-button" type="button"><i class="fa-regular fa-copy"></i> Duplicar Semana Anterior</button></div>
+        <div id="admin-items" class="admin-items"></div>
+        <form id="item-form" class="form-stack item-form" hidden><h4 id="item-form-title">Novo item</h4><input type="hidden" id="item-id"><div id="dynamic-fields" class="dynamic-fields"></div><div class="form-actions"><button id="cancel-item" class="secondary-button" type="button">Cancelar</button><button class="primary-button" type="submit">Salvar item</button></div><p id="item-error" class="form-error" hidden></p></form>
+      </section>
+      <button id="admin-logout" class="text-button" type="button">Sair do painel</button>
+    </section>
+  </dialog>
+</body>
+</html>

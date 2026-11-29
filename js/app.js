@@ -16,6 +16,11 @@ const dateText=v=>new Intl.DateTimeFormat("pt-BR",{weekday:"long",day:"2-digit",
 const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");};
 function notify(m){const e=$("#app-message");e.textContent=m;e.hidden=false;setTimeout(()=>e.hidden=true,3500);}
 function loading(v){$("#loading-state").hidden=!v;}
+function withTimeout(request,label,ms=15000){
+ let timer;
+ const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error(label+" não respondeu em 15 segundos. Verifique a conexão com o Supabase e tente novamente.")),ms);});
+ return Promise.race([Promise.resolve(request),timeout]).finally(()=>clearTimeout(timer));
+}
 function getCode(){return new URLSearchParams(location.search).get("c")?.trim().toLowerCase()||localStorage.getItem("quadrocong_codigo")||"";}
 function showEntry(){$("#entry-screen").hidden=false;$("#public-screen").hidden=true;loading(false);}
 function cardText(i){const d=i.detalhes||{};const p=[CATEGORIES[i.categoria],dateText(i.data_evento),i.hora_evento,i.titulo];Object.entries(d).forEach(([k,v])=>{if(v){const f=FIELDS[i.categoria].find(x=>x[0]===k);p.push((f?f[1]:k)+": "+v);}});if(i.observacao)p.push(i.observacao);return p.filter(Boolean).join("\n");}
@@ -56,11 +61,11 @@ function renderTabs(){
  $("#category-tabs").innerHTML=keys.map(k=>'<button type="button" class="tab-button '+(k===activeCategory?"active":"")+'" data-category="'+k+'">'+esc(CATEGORIES[k])+'</button>').join("");
  $("#category-tabs").querySelectorAll("[data-category]").forEach(b=>b.addEventListener("click",()=>{activeCategory=b.dataset.category;renderTabs();render();}));
 }
-async function loadItems(){const r=await supabase.rpc("quadrocong_listar_itens",{p_codigo:congregation.codigo_acesso,p_categoria:null});if(r.error)throw r.error;items=r.data||[];renderTabs();render();}
+async function loadItems(){const r=await withTimeout(supabase.rpc("quadrocong_listar_itens",{p_codigo:congregation.codigo_acesso,p_categoria:null}),"A consulta dos itens");if(r.error)throw r.error;items=r.data||[];renderTabs();render();}
 async function openCongregation(code){
  if(!supabase){showEntry();notify("Configure URL e chave anon do Supabase em js/config.js.");return;}
  loading(true);$("#entry-screen").hidden=true;
- try{const r=await supabase.rpc("quadrocong_obter_publica",{p_codigo:code});if(r.error)throw r.error;congregation=Array.isArray(r.data)?r.data[0]:r.data;if(!congregation){showEntry();notify("Código não encontrado ou congregação inativa.");return;}
+ try{const r=await withTimeout(supabase.rpc("quadrocong_obter_publica",{p_codigo:code}),"A consulta da congregação");if(r.error)throw r.error;congregation=Array.isArray(r.data)?r.data[0]:r.data;if(!congregation){showEntry();notify("Código não encontrado ou congregação inativa.");return;}
  localStorage.setItem("quadrocong_codigo",congregation.codigo_acesso);$("#congregation-name").textContent=congregation.nome;$("#congregation-location").textContent=congregation.cidade_uf||"";$("#public-screen").hidden=false;await loadItems();
  }catch(e){showEntry();notify(e.message||"Não foi possível carregar a programação.");}finally{loading(false);}
 }

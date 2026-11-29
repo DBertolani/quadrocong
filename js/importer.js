@@ -225,6 +225,7 @@ function columnLines(result,offsetY){
  return structuredOCRLines(result).map(line=>({...line,yCenter:line.yCenter+offsetY}));
 }
 async function readMechanicalByColumns(worker,canvas,header){
+ await worker.setParameters({tessedit_pageseg_mode:"6"});
  const yInicio=Math.max(0,Math.min(canvas.height,Math.ceil(header.line.bbox.y1+6)));
  const columns=header.columns;
  const extracted=[];
@@ -289,8 +290,10 @@ async function readImage(file){
    if(m.progress!=null){const n=Math.round(m.progress*100);$("#ocr-progress").value=n;$("#ocr-percent").textContent=n+"%";statusBox("2/3 Lendo texto ("+n+"%)...","info");}
   };
   worker=await Tesseract.createWorker("por",1,{logger});
-  await worker.setParameters({tessedit_pageseg_mode:"6"});
-  const result=await worker.recognize(canvas,{}, {text:true,blocks:true});
+  // A página inteira contém título, cabeçalho, ícones e tabela: use segmentação automática (PSM 3).
+  await worker.setParameters({tessedit_pageseg_mode:"3"});
+  const dataUrl=canvas.toDataURL("image/png");
+  const result=await worker.recognize(dataUrl,{}, {text:true,blocks:true});
   rawText=result.data?.text||"";
   statusBox("3/3 Identificando cabeçalhos e lendo colunas...","info");
   let found=[];

@@ -1,0 +1,52 @@
+import "./app.js";
+const $=s=>document.querySelector(s), app=()=>window.QuadroCong;
+let adminPin="",adminCode="";
+const esc=v=>app().escapeHtml(v);
+async function rpc(name,args){const r=await app().supabase.rpc(name,args);if(r.error)throw r.error;return r.data;}
+function error(id,msg){const e=$(id);e.textContent=msg;e.hidden=false;}
+function clear(id){$(id).hidden=true;}
+function category(){return $("#admin-category").value;}
+function renderTabs(){const active=app().congregation.abas_ativas||{};$("#tab-settings").innerHTML=Object.entries(app().categories).map(([k,v])=>'<label class="tab-check"><input type="checkbox" data-tab="'+k+'" '+(active[k]===true?"checked":"")+'> '+esc(v)+'</label>').join("");}
+function renderItems(){const list=app().items.filter(x=>x.categoria===category());$("#admin-items").innerHTML=list.length?list.map(i=>'<div class="admin-item"><span><strong>'+esc(app().dateText(i.data_evento))+'</strong>'+(i.titulo?" · "+esc(i.titulo):"")+'</span><span class="admin-item-actions"><button class="small-action" data-edit="'+i.id+'" type="button" aria-label="Editar"><i class="fa-solid fa-pen"></i></button><button class="small-action" data-delete="'+i.id+'" type="button" aria-label="Excluir"><i class="fa-solid fa-trash"></i></button></span></div>').join(""):"<p class='muted'>Nenhum item cadastrado nesta categoria.</p>";}
+function input(label,key,value,type="text",full=false){return '<div class="field-wrap '+(full?"full":"")+'"><label for="field-'+key+'">'+label+'</label><input id="field-'+key+'" data-field="'+key+'" type="'+type+'" value="'+esc(value||"")+'" '+(key==="data_evento"?"required":"")+'></div>';}
+function buildForm(item){
+ const cat=item?.categoria||category(),d=item?.detalhes||{};$("#item-id").value=item?.id||"";$("#item-form-title").textContent=item?"Editar item":"Novo item";
+ let html=input("Data","data_evento",item?.data_evento||new Date().toLocaleDateString("en-CA"),"date")+input("Horário (opcional)","hora_evento",item?.hora_evento)+input("Título (opcional)","titulo",item?.titulo,"text",true);
+ app().fields[cat].forEach(f=>{if(f[0]!=="observacao")html+=input(f[1],f[0],d[f[0]],"text",cat==="designacoes_mecanicas");});
+ html+='<div class="field-wrap full"><label for="field-observacao">Observação</label><textarea id="field-observacao" data-field="observacao" rows="2">'+esc(item?.observacao||"")+'</textarea></div>';
+ $("#dynamic-fields").innerHTML=html;$("#item-form").hidden=false;
+}
+async function login(e){
+ e.preventDefault();clear("#login-error");adminCode=$("#admin-code").value.trim().toLowerCase();adminPin=$("#admin-pin").value;
+ try{const r=await rpc("quadrocong_autenticar_admin",{p_codigo:adminCode,p_pin:adminPin});const a=Array.isArray(r)?r[0]:r;if(!a?.autenticado)throw new Error("Código ou PIN inválido.");
+ $("#admin-login-form").hidden=true;$("#admin-panel").hidden=false;$("#admin-congregation-name").textContent=a.nome;app().congregation.abas_ativas=a.abas_ativas||{};renderTabs();
+ $("#admin-category").innerHTML=Object.keys(app().categories).map(k=>'<option value="'+k+'">'+esc(app().categories[k])+'</option>').join("");await app().reload();renderItems();
+ }catch(e){error("#login-error",e.message||"Falha ao autenticar.");}
+}
+async function saveTabs(){
+ try{const a={};$("#tab-settings").querySelectorAll("[data-tab]").forEach(x=>a[x.dataset.tab]=x.checked);const saved=await rpc("quadrocong_atualizar_abas",{p_codigo:adminCode,p_pin:adminPin,p_abas:a});app().congregation.abas_ativas=saved;await app().reload();renderTabs();app().notify("Abas públicas atualizadas.");}
+ catch(e){app().notify(e.message||"Não foi possível salvar as abas.");}
+}
+async function saveItem(e){
+ e.preventDefault();clear("#item-error");
+ try{const v={};$("#dynamic-fields").querySelectorAll("[data-field]").forEach(x=>v[x.dataset.field]=x.value.trim());const d={};app().fields[category()].forEach(f=>{if(f[0]!=="observacao"&&v[f[0]])d[f[0]]=v[f[0]];});
+ const item={categoria:category(),data_evento:v.data_evento,hora_evento:v.hora_evento||null,titulo:v.titulo||null,detalhes:d,observacao:v.observacao||null};if($("#item-id").value)item.id=$("#item-id").value;
+ await rpc("quadrocong_salvar_item",{p_codigo:adminCode,p_pin:adminPin,p_item:item});$("#item-form").hidden=true;await app().reload();renderItems();app().notify("Item salvo com sucesso.");
+ }catch(e){error("#item-error",e.message||"Não foi possível salvar o item.");}
+}
+$("#admin-login-form").addEventListener("submit",login);
+$("#save-tabs").addEventListener("click",saveTabs);
+$("#admin-category").addEventListener("change",()=>{$("#item-form").hidden=true;renderItems();});
+$("#new-item").addEventListener("click",()=>buildForm(null));
+$("#cancel-item").addEventListener("click",()=>$("#item-form").hidden=true);
+$("#item-form").addEventListener("submit",saveItem);
+$("#admin-items").addEventListener("click",async e=>{
+ const edit=e.target.closest("[data-edit]"),del=e.target.closest("[data-delete]");
+ if(edit){const item=app().items.find(x=>x.id===edit.dataset.edit);$("#admin-category").value=item.categoria;buildForm(item);}
+ if(del&&confirm("Excluir este item da programação?")){try{await rpc("quadrocong_excluir_item",{p_codigo:adminCode,p_pin:adminPin,p_item_id:del.dataset.delete});await app().reload();renderItems();app().notify("Item excluído.");}catch(err){app().notify(err.message||"Falha ao excluir.");}}
+});
+$("#duplicate-week").addEventListener("click",async()=>{
+ if(!confirm("Duplicar os itens da última semana cadastrada, avançando as datas em 7 dias?"))return;
+ try{const n=await rpc("quadrocong_duplicar_semana",{p_codigo:adminCode,p_pin:adminPin,p_categoria:category()});await app().reload();renderItems();app().notify(n+" item(ns) duplicado(s).");}catch(e){app().notify(e.message||"Não foi possível duplicar a semana.");}
+});
+$("#admin-logout").addEventListener("click",()=>{adminPin="";adminCode="";$("#admin-panel").hidden=true;$("#admin-login-form").hidden=false;$("#admin-login-form").reset();$("#admin-dialog").close();});

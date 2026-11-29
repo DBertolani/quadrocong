@@ -227,9 +227,28 @@ async function readImage(file){
   progress.hidden=true;
  }
 }
+function openImporter(){
+ const dialog=$("#importer-dialog");
+ if(!dialog||dialog.open)return;
+ rows=[];render();$("#import-error").hidden=true;clearStatus();
+ $("#ocr-progress-wrap").hidden=true;
+ $("#import-category").value=deps.getCategory();
+ try{dialog.showModal();}catch(err){statusBox("Não foi possível abrir a janela de importação: "+(err?.message||err),"error");}
+}
 function initImporter(options){
- deps=options;$("#import-category").innerHTML=Object.keys(deps.app().categories).map(k=>'<option value="'+k+'">'+esc(deps.app().categories[k])+'</option>').join("");$("#import-category").value=deps.getCategory();
- $("#open-importer").addEventListener("click",()=>{$("#import-category").value=deps.getCategory();$("#importer-dialog").showModal();});
+ deps=options;
+ const categorySelect=$("#import-category");
+ categorySelect.innerHTML=Object.keys(deps.app().categories).map(k=>'<option value="'+k+'">'+esc(deps.app().categories[k])+'</option>').join("");
+ categorySelect.value=deps.getCategory();
+ // Listener direto e delegação: cobre tanto o botão atual quanto renderizações dinâmicas.
+ $("#open-importer")?.addEventListener("click",openImporter);
+ if(!document.documentElement.dataset.importerDelegation){
+  document.addEventListener("click",e=>{
+   const trigger=e.target.closest?.("#open-importer");
+   if(trigger){e.preventDefault();e.stopPropagation();openImporter();}
+  });
+  document.documentElement.dataset.importerDelegation="ready";
+ }
  $("#close-importer").addEventListener("click",()=>$("#importer-dialog").close());
  $("#import-category").addEventListener("change",()=>{rows=[];render();});
  document.querySelectorAll("[data-import-tab]").forEach(b=>b.addEventListener("click",()=>{const t=b.dataset.importTab;document.querySelectorAll("[data-import-tab]").forEach(x=>x.classList.toggle("active",x===b));$("#import-sheet-panel").hidden=t!=="sheet";$("#import-image-panel").hidden=t!=="image";}));

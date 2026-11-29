@@ -4,8 +4,8 @@
  * Produção: substitua pelos dados do projeto Supabase de produção.
  * Nunca use service_role neste arquivo: ele é público no navegador.
  */
-export const SUPABASE_URL = "COLE_A_URL_DO_SUPABASE";
-export const SUPABASE_ANON_KEY = "COLE_A_CHAVE_ANON_PUBLIC";
+export const SUPABASE_URL = "https://ywybqrunxreaencndztg.supabase.co";
+export const SUPABASE_ANON_KEY = "sb_publishable_3MB32qjyJD1IMrUHC9KEzA_t2e5L-tP";
 export const APP_CONFIG = Object.freeze({
   nome: "QuadroCong",
   versao: "1.0.0",

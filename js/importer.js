@@ -238,28 +238,42 @@ function detectMechanicalGrid(canvas){
  const ctx=canvas.getContext("2d",{willReadFrequently:true});
  const {data,width,height}=ctx.getImageData(0,0,canvas.width,canvas.height);
  const dark=(x,y)=>{const i=(y*width+x)*4;return (data[i]+data[i+1]+data[i+2])/3<185;};
+ // A projeção global de 30% confundia letras e fotografias com divisórias.
+ // Exigimos continuidade horizontal em seis faixas e maior ocupação nas verticais.
  const hCandidates=[];
+ const segmentCount=6;
  for(let y=0;y<height;y++){
-  let count=0;for(let x=0;x<width;x++)if(dark(x,y))count++;
-  if(count/width>0.30)hCandidates.push(y);
+  let count=0,validSegments=0;
+  for(let segment=0;segment<segmentCount;segment++){
+   const x0=Math.floor(segment*width/segmentCount);
+   const x1=Math.floor((segment+1)*width/segmentCount);
+   let segmentDark=0;
+   for(let x=x0;x<x1;x++)if(dark(x,y))segmentDark++;
+   count+=segmentDark;
+   if(segmentDark/Math.max(1,x1-x0)>0.30)validSegments++;
+  }
+  if(count/width>0.30&&validSegments===segmentCount)hCandidates.push(y);
  }
  const hLines=groupProjection(hCandidates,5);
  if(hLines.length<4)return null;
+ // A primeira linha é a borda inferior do título/banner. A segunda inicia a grade.
  const yTop=hLines[1],yBottom=hLines[hLines.length-1];
  if(yBottom<=yTop)return null;
  const vCandidates=[];
  for(let x=0;x<width;x++){
-  let count=0;for(let y=yTop;y<=yBottom;y++)if(dark(x,y))count++;
-  if(count/(yBottom-yTop+1)>0.30)vCandidates.push(x);
+  let count=0;
+  for(let y=yTop;y<=yBottom;y++)if(dark(x,y))count++;
+  // Linhas verticais pontilhadas ocupam aproximadamente metade da altura;
+  // texto e bordas de imagens ficam abaixo deste limite.
+  if(count/(yBottom-yTop+1)>0.45)vCandidates.push(x);
  }
  const vLines=groupProjection(vCandidates,5);
  if(vLines.length<4)return null;
  const rows=[];
- // A primeira linha horizontal pertence ao banner; a tabela começa na segunda.
  for(let i=1;i<hLines.length-1;i++)if(hLines[i+1]-hLines[i]>=25)rows.push([hLines[i],hLines[i+1]]);
  const cols=[];
  for(let j=0;j<vLines.length-1;j++)if(vLines[j+1]-vLines[j]>=25)cols.push([vLines[j],vLines[j+1]]);
- return rows.length>=2&&cols.length>=4?{rows,cols,hLines,vLines}:null;
+ return rows.length>=3&&cols.length>=4?{rows,cols,hLines,vLines}:null;
 }
 async function readCell(sourceCanvas,x0,y0,x1,y1,worker){
  const inset=5;
@@ -284,34 +298,47 @@ async function readCell(sourceCanvas,x0,y0,x1,y1,worker){
 }
 async function readMechanicalGrid(worker,canvas,grid){
  const {rows:rowBounds,cols:colBounds}=grid;
- const headerCells=[];
- for(let j=0;j<colBounds.length;j++){
-  const [x0,x1]=colBounds[j], [y0,y1]=rowBounds[0];
-  headerCells.push(await readCell(canvas,x0,y0,x1,y1,worker));
+ const headerMatchers=[
+  /^(data|datas|date)$/,
+  /presid/,
+  /(suporte.*video|video|jwlibrary)/,
+  /(auditorio|indicadorauditorio)/,
+  /(entrada|indicadorentrada)/,
+  /camera/
+ ];
+ // A imagem pode ter uma faixa de fotos acima dos títulos. Testamos as primeiras
+ // faixas e escolhemos aquela que realmente contém mais rótulos de cabeçalho.
+ let headerIndex=0,headerCellsBest=[],bestScore=-1,mappingBest=[];
+ for(let candidate=0;candidate<Math.min(3,rowBounds.length-1);candidate++){
+  const [hy0,hy1]=rowBounds[candidate],cells=[];
+  for(let j=0;j<colBounds.length;j++){
+   const [x0,x1]=colBounds[j];
+   cells.push(await readCell(canvas,x0,hy0,x1,hy1,worker));
+  }
+  const normalized=cells.map(normOCR);
+  const mapping=colBounds.map((_,j)=>{
+   const found=headerMatchers.findIndex(matcher=>matcher.test(normalized[j]));
+   return found<0?null:["data_evento","presidencia","suporte_video","indicador_auditorio","indicador_entrada","camera"][found];
+  });
+  const score=mapping.filter(Boolean).length;
+  if(score>bestScore){bestScore=score;headerIndex=candidate;headerCellsBest=cells;mappingBest=mapping;}
+  if(score===colBounds.length)break;
  }
- const headerNorm=headerCells.map(normOCR);
- const mapping=colBounds.map((_,j)=>null);
- const assign=(key,matcher)=>{const i=headerNorm.findIndex(v=>matcher.test(v));if(i>=0)mapping[i]=key;};
- assign("data_evento",/^(data|datas|date)$/);
- assign("presidencia",/presid/);
- assign("suporte_video",/(suporte.*video|video|jwlibrary)/);
- assign("indicador_auditorio",/(auditorio|indicadorauditorio)/);
- assign("indicador_entrada",/(entrada|indicadorentrada)/);
- assign("camera",/camera/);
  const defaults=["data_evento","presidencia","suporte_video","indicador_auditorio","indicador_entrada","camera"];
- const mappedCount=mapping.filter(Boolean).length;
- if(mappedCount<3||!mapping.includes("data_evento")){
-  for(let j=0;j<mapping.length;j++)mapping[j]=defaults[j]||null;
+ let mapping=mappingBest.slice();
+ if(bestScore<3||!mapping.includes("data_evento")){
+  mapping=colBounds.map((_,j)=>defaults[j]||null);
  }else{
   for(let j=0;j<mapping.length;j++)if(!mapping[j])mapping[j]=defaults[j]||null;
  }
  const dateIndex=mapping.findIndex(k=>k==="data_evento");
  if(dateIndex<0)return [];
- const output=[],total=Math.max(0,rowBounds.length-1);
- for(let r=1;r<rowBounds.length;r++){
+ const output=[],dataStart=headerIndex+1,total=Math.max(0,rowBounds.length-dataStart);
+ for(let r=dataStart;r<rowBounds.length;r++){
   const [y0,y1]=rowBounds[r];
-  $( "#ocr-status" ).textContent="Lendo linha "+r+" de "+total+"...";
-  statusBox("Lendo linha "+r+" de "+total+"...","info");
+  const lineNumber=r-dataStart+1;
+  $("#ocr-status").textContent="Lendo linha "+lineNumber+" de "+total+"...";
+  statusBox("Lendo linha "+lineNumber+" de "+total+"...","info");
   const [dx0,dx1]=colBounds[dateIndex];
   const dateText=await readCell(canvas,dx0,y0,dx1,y1,worker);
   const date=parseDateOCR(dateText);
@@ -322,14 +349,12 @@ async function readMechanicalGrid(worker,canvas,grid){
    const key=mapping[j];if(!key||key==="data_evento")continue;
    const [x0,x1]=colBounds[j];
    const value=await readCell(canvas,x0,y0,x1,y1,worker);
-   // A célula vazia mantém a coluna vazia; nunca compactar valores à esquerda.
    if(value)detalhes[key]=value;
   }
   output.push({data_evento:date.iso,hora_evento:"",titulo:"",detalhes,observacao:""});
  }
  return output;
 }
-
 async function readMechanicalByColumns(worker,canvas,header){
  await worker.setParameters({tessedit_pageseg_mode:"6"});
  const yInicio=Math.max(0,Math.min(canvas.height,Math.ceil(header.line.bbox.y1+6)));

@@ -144,7 +144,7 @@ function parseOCRWords(words){
   if(cat()==="designacoes_mecanicas"){
    const keys=["presidencia","suporte_video","indicador_auditorio","indicador_entrada","camera"];
    if(headers.length){
-    const dateWord=ordered.find(w=>/\\b\\d{1,2}\\/\\d{1,2}\\/\\d{2,4}\\b/.test(w.text));
+    const dateWord=ordered.find(w=>/\b\d{1,2}\/\d{1,2}\/\d{2,4}\b/.test(w.text));
     const mappedHeaders=[...headers];
     if(!mappedHeaders.some(c=>c.key==="data_evento")&&dateWord)mappedHeaders.push({key:"data_evento",xCenter:(dateWord.bbox.x0+dateWord.bbox.x1)/2});
     mappedHeaders.sort((a,b)=>a.xCenter-b.xCenter);

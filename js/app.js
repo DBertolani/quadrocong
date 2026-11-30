@@ -60,14 +60,14 @@ function renderTabs(){
  const enabled=congregation.abas_ativas||{};
  const groups=[
   {id:"mwb",label:"MWB",categories:["reuniao_meio_semana"]},
-  {id:"pregacao",label:"PREGAÇÃO",categories:["campo"],sub:[["campo","Considerações de Campo"],["carrinho","Testemunho Público"]]},
+  {id:"pregacao",label:"PREGAÇÃO",categories:(enabled.campo===true||enabled.testemunho_publico===true)?["campo"]:[],sub:[["campo","Considerações de Campo"],["carrinho","Testemunho Público"]]},
   {id:"fim",label:"FIM DE SEMANA",categories:["fim_de_semana","designacoes_mecanicas"],sub:[["fim_de_semana","Discursos"],["designacoes_mecanicas","Partes Mecânicas"]]},
   {id:"geral",label:"GERAL",categories:["escalas"]}
  ].map(g=>({...g,categories:g.categories.filter(k=>enabled[k]===true)})).filter(g=>g.categories.length);
  if(!groups.some(g=>g.id===activeGroup))activeGroup=groups[0]?.id||null;
  const current=groups.find(g=>g.id===activeGroup);
  if(current){
-  if(activeGroup==="pregacao"){activeCategory="campo";if(!["campo","carrinho"].includes(activeSubcategory))activeSubcategory="campo";}
+  if(activeGroup==="pregacao"){activeCategory="campo";const allowed=current.sub.filter(([key])=>key==="campo"?enabled.campo===true:(enabled.testemunho_publico===true||(enabled.testemunho_publico===undefined&&enabled.campo===true))).map(([key])=>key);if(!allowed.includes(activeSubcategory))activeSubcategory=allowed[0];}
   else if(activeGroup==="fim"){
    const allowed=current.categories;
    if(!allowed.includes(activeCategory))activeCategory=allowed[0];
@@ -77,7 +77,7 @@ function renderTabs(){
  const main=groups.map(g=>'<button type="button" class="tab-button main-tab '+(g.id===activeGroup?"active":"")+'" data-group="'+g.id+'">'+g.label+'</button>').join("");
  let sub="";
  if(current?.sub){
-  const options=activeGroup==="pregacao"?current.sub:current.sub.filter(([key])=>current.categories.includes(key));
+  const options=activeGroup==="pregacao"?current.sub.filter(([key])=>key==="campo"?enabled.campo===true:(enabled.testemunho_publico===true||(enabled.testemunho_publico===undefined&&enabled.campo===true))):current.sub.filter(([key])=>current.categories.includes(key));
   sub='<div class="sub-tabs" aria-label="Opções de '+current.label+'">'+options.map(([key,label])=>'<button type="button" class="sub-tab '+(key===activeSubcategory?"active":"")+'" data-subcategory="'+key+'">'+label+'</button>').join("")+'</div>';
  }
  $("#category-tabs").innerHTML='<div class="main-tabs">'+main+'</div>'+sub;

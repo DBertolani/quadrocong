@@ -3,7 +3,7 @@ const CATEGORIES=APP_CONFIG.categorias;
 const FIELDS={
  campo:[["dirigente","Dirigente","fa-user"],["local_saida","Local de saída","fa-location-dot"],["territorio","Território","fa-map"],["publicadores_dupla","Publicadores / Dupla","fa-people-group"],["ponto_carrinho","Ponto / Local do Carrinho","fa-location-dot"],["observacao","Observação","fa-note-sticky"]],
  reuniao_meio_semana:[["presidente","Presidente","fa-user-tie"],["tesouros","Tesouros","fa-gem"],["ministerio","Ministério","fa-book-open"],["vida_crista","Vida Cristã","fa-heart"],["estudo_dirigente","Estudo bíblico — Dirigente","fa-user"],["estudo_leitor","Estudo bíblico — Leitor","fa-book"]],
- fim_de_semana:[["presidente","Presidente","fa-user-tie"],["orador","Orador","fa-microphone"],["congregacao_orador","Congregação do orador","fa-people-group"],["tema","Tema","fa-comment"],["sentinela_dirigente","A Sentinela — Dirigente","fa-user"],["sentinela_leitor","A Sentinela — Leitor","fa-book-open"]],
+ fim_de_semana:[["presidente","Presidente","fa-user-tie"],["orador","Orador que vem","fa-microphone"],["congregacao_orador","Congregação do orador","fa-people-group"],["tema_numero","Nº do tema","fa-hashtag"],["tema","Tema do discurso","fa-comment"],["orador_sai","Orador que vai","fa-microphone-lines"],["congregacao_destino","Congregação de destino","fa-people-group"],["tema_sai_numero","Nº do tema de destino","fa-hashtag"],["tema_sai","Tema de destino","fa-comment-dots"],["evento_especial","Evento especial","fa-calendar-star"],["sentinela_dirigente","A Sentinela — Dirigente","fa-user"],["sentinela_leitor","A Sentinela — Leitor","fa-book-open"]],
  designacoes_mecanicas:[["presidencia","Presidência","fa-user-tie"],["suporte_video","Suporte de Vídeo / JW Library","fa-video"],["indicador_auditorio","Indicador — Auditório","fa-door-open"],["indicador_entrada","Indicador — Entrada","fa-right-to-bracket"],["camera","Câmera","fa-camera"],["extras","Extras (Microfone / Som)","fa-volume-high"]],
  escalas:[["periodo","Período","fa-clock"],["equipe","Equipe / Grupo","fa-people-group"],["tarefa","Tarefa","fa-list-check"],["observacao","Observação","fa-note-sticky"]]
 };
@@ -164,10 +164,10 @@ $("#week-today").addEventListener("click",()=>{periodOffset=0;renderTabs();rende
 $("#period-week").addEventListener("click",()=>{if(periodMode!=="week"){periodMode="week";periodOffset=0;renderTabs();render();}});
 $("#period-month").addEventListener("click",()=>{if(periodMode!=="month"){periodMode="month";periodOffset=0;renderTabs();render();}});
 const FONT_SCALE_KEY="quadrocong-font-scale";
-function applyFontScale(v){const n=Math.min(1.6,Math.max(1,Number(v)||1));document.documentElement.style.setProperty("--font-scale",String(n));try{localStorage.setItem(FONT_SCALE_KEY,String(n));}catch(_){}$("#font-decrease").disabled=n<=1;$("#font-increase").disabled=n>=1.6;}
-let savedFontScale=1;try{savedFontScale=Number(localStorage.getItem(FONT_SCALE_KEY))||1;}catch(_){}applyFontScale(savedFontScale);
-$("#font-decrease").addEventListener("click",()=>applyFontScale((Number(getComputedStyle(document.documentElement).getPropertyValue("--font-scale"))||1)-.1));
-$("#font-increase").addEventListener("click",()=>applyFontScale((Number(getComputedStyle(document.documentElement).getPropertyValue("--font-scale"))||1)+.1));
+function applyFontScale(v){const a=[16,18,20,22],n=a.reduce((b,x)=>Math.abs(x-Number(v))<Math.abs(b-Number(v))?x:b,16);document.documentElement.style.fontSize=n+"px";document.documentElement.dataset.fontSize=String(n);try{localStorage.setItem(FONT_SCALE_KEY,String(n));}catch(_){}$("#font-decrease").disabled=n===16;$("#font-increase").disabled=n===22;}
+let savedFontScale=16;try{savedFontScale=Number(localStorage.getItem(FONT_SCALE_KEY))||16;if(savedFontScale<16)savedFontScale=Math.round(16*savedFontScale);}catch(_){}applyFontScale(savedFontScale);
+$("#font-decrease").addEventListener("click",()=>applyFontScale(Math.max(16,Number(document.documentElement.dataset.fontSize||16)-2)));
+$("#font-increase").addEventListener("click",()=>applyFontScale(Math.min(22,Number(document.documentElement.dataset.fontSize||16)+2)));
 $("#code-form").addEventListener("submit",e=>{e.preventDefault();const c=$("#congregation-code").value.trim().toLowerCase();if(c){const url=new URL(location.href);url.searchParams.set("c",c);history.replaceState({},"",url);openCongregation(c);}});
 $("#open-admin").addEventListener("click",()=>{$("#admin-code").value=getCode();$("#admin-dialog").showModal();});
 $("#close-admin").addEventListener("click",()=>$("#admin-dialog").close());

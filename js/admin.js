@@ -1,4 +1,4 @@
-import "./app.js?v=ux-mobile-icons-20261130";
+import "./app.js?v=settings-popover-mwb-finish-20261130";
 const $=s=>document.querySelector(s), app=()=>window.QuadroCong;
 let adminPin="",adminCode="",importerReady=false;
 const esc=v=>app().escapeHtml(v);
@@ -45,8 +45,8 @@ function buildForm(item){
 async function login(e){
  e.preventDefault();clear("#login-error");adminCode=$("#admin-code").value.trim().toLowerCase();adminPin=$("#admin-pin").value;
  try{const r=await rpc("quadrocong_autenticar_admin",{p_codigo:adminCode,p_pin:adminPin});const a=Array.isArray(r)?r[0]:r;if(!a?.autenticado)throw new Error("Código ou PIN inválido.");
- $("#admin-login-form").hidden=true;$("#admin-panel").hidden=false;$("#admin-congregation-name").textContent=a.nome;app().congregation.abas_ativas=a.abas_ativas||{};renderTabs();
- $("#admin-category").innerHTML=Object.keys(app().categories).map(k=>'<option value="'+k+'">'+esc(app().categories[k])+'</option>').join("");await app().reload();renderItems();if(!importerReady){const mod=await import("./importer.js?v=ux-mobile-icons-20261130");mod.initImporter({rpc,getCredentials:()=>({codigo:adminCode,pin:adminPin}),getCategory:category,app});importerReady=true;}
+ $("#admin-login-form").hidden=true;$("#admin-panel").hidden=false;$("#admin-congregation-name").textContent=a.nome;$("#open-admin").innerHTML='<i class="fa-solid fa-lock-open" aria-hidden="true"></i><span>Painel Administrativo</span>';$("#open-admin").setAttribute("aria-label","Painel Administrativo");$("#open-admin").setAttribute("title","Painel Administrativo");app().congregation.abas_ativas=a.abas_ativas||{};renderTabs();
+ $("#admin-category").innerHTML=Object.keys(app().categories).map(k=>'<option value="'+k+'">'+esc(app().categories[k])+'</option>').join("");await app().reload();renderItems();if(!importerReady){const mod=await import("./importer.js?v=settings-popover-mwb-finish-20261130");mod.initImporter({rpc,getCredentials:()=>({codigo:adminCode,pin:adminPin}),getCategory:category,app});importerReady=true;}
  }catch(e){error("#login-error",e.message||"Falha ao autenticar.");}
 }
 async function saveTabs(){
@@ -86,4 +86,4 @@ $("#admin-items").addEventListener("click",async e=>{
  if(del&&confirm("Excluir este item da programação?")){try{await rpc("quadrocong_excluir_item",{p_codigo:adminCode,p_pin:adminPin,p_item_id:del.dataset.delete});await app().reload();renderItems();app().notify("Item excluído.");}catch(err){app().notify(err.message||"Falha ao excluir.");}}
 });
 
-$("#admin-logout").addEventListener("click",()=>{adminPin="";adminCode="";$("#admin-panel").hidden=true;$("#admin-login-form").hidden=false;$("#admin-login-form").reset();$("#admin-dialog").close();});
+$("#admin-logout").addEventListener("click",()=>{adminPin="";adminCode="";$("#open-admin").innerHTML='<i class="fa-solid fa-lock" aria-hidden="true"></i><span>Área do Editor</span>';$("#open-admin").setAttribute("aria-label","Área do Editor");$("#open-admin").setAttribute("title","Área do Editor");$("#admin-panel").hidden=true;$("#admin-login-form").hidden=false;$("#admin-login-form").reset();$("#admin-dialog").close();});

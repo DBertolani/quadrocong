@@ -1,4 +1,4 @@
-import "./app.js?v=week-s140-20261130c";
+import "./app.js?v=week-s140-20261130d";
 const $=s=>document.querySelector(s);
 let deps=null,rows=[],busy=false;
 const esc=v=>deps.app().escapeHtml(v),cat=()=>$("#import-category").value||deps.getCategory();

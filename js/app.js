@@ -45,7 +45,7 @@ function filteredForCount(category,subKey=null){
  const q=$("#search-input").value.trim().toLocaleLowerCase("pt-BR");
  return items.filter(i=>i.categoria===category&&inCurrentWeek(i)&&(!subKey||(subKey==="carrinho"?fieldType(i)==="carrinho":fieldType(i)!=="carrinho"))&&cardText(i).toLocaleLowerCase("pt-BR").includes(q)).length;
 }
-function groupCount(group){return group.categories.reduce((n,k)=>n+filteredForCount(k),0);}
+function groupCount(group){if(group.id==="pregacao"&&group.sub)return group.sub.reduce((n,[key])=>n+subCount(key),0);return group.categories.reduce((n,k)=>n+filteredForCount(k),0);}
 function subCount(key){if(key==="carrinho")return filteredForCount("campo","carrinho");if(key==="campo")return filteredForCount("campo","campo");return filteredForCount(key);}
 function updateWeekNavigation(){
  const nav=$("#week-navigation");if(!nav)return;const w=weekRange();
@@ -130,7 +130,7 @@ function shareText(i){
  return meetings.map(formatMeetingShare).join("\n\n");
 }
 function formatMeetingShare(i){
- const d=i.detalhes||{},out=[dateText(i.data_evento)+" — "+(d.leitura_biblica||"Leitura bíblica não informada"),"Horário: "+(i.hora_evento||"19:00")+" | Presidente: "+(d.presidente||"—"),"Vídeo: "+(d.video||"—")+" | Câmera: "+(d.camera||"—"),"Indicador Entrada: "+(d.indicador_entrada||"—")+" | Auditório: "+(d.indicador_auditorio||"—"),"Oração inicial: "+(d.oracao_inicial||"—")+" | Cântico: "+(d.cantico_inicial||"—")];
+ const d=i.detalhes||{},out=[dateText(i.data_evento)+" — "+(d.leitura_biblica||"Leitura bíblica não informada"),"Horário: "+(i.hora_evento||"19:00")+" | Presidente: "+(d.presidente||"—"),"Vídeo: "+(d.video||"—")+" | Câmera: "+(d.camera||"—"),"Indicador Entrada: "+(d.indicador_entrada||"—")+" | Auditório: "+(d.indicador_auditorio||"—"),"Oração inicial: "+(d.oracao_inicial||"—")+" | Cântico inicial: "+(d.cantico_inicial||"—"),"Comentários iniciais: "+(d.comentarios_iniciais_duracao||"1")+" min.","Cântico intermediário: "+(d.cantico_meio||"—")];
  const labels={tesouros:"TESOUROS DA PALAVRA DE DEUS",ministerio:"FAÇA SEU MELHOR NO MINISTÉRIO",vida_crista:"NOSSA VIDA CRISTÃ"};
  ["tesouros","ministerio","vida_crista"].forEach(sec=>{const parts=(d.partes||[]).filter(p=>p.secao===sec);if(parts.length){out.push("",labels[sec]);parts.forEach(p=>out.push(p.numero+". "+p.titulo+" ("+p.duracao+" min.) — "+(p.designado||"—")));}});
  out.push("Comentários finais: "+(d.comentarios_finais_duracao||"3")+" min.","Cântico final: "+(d.cantico_final||"—")+" | Oração final: "+(d.oracao_final||"—"));

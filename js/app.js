@@ -51,7 +51,7 @@ function filteredForCount(category,subKey=null){
  const q=$("#search-input").value.trim().toLocaleLowerCase("pt-BR");
  return items.filter(i=>i.categoria===category&&inCurrentWeek(i)&&(!subKey||fieldSubcategory(i)===subKey)&&cardText(i).toLocaleLowerCase("pt-BR").includes(q)).length;
 }
-function groupCount(group){if(group.id==="pregacao"){const enabled=congregation?.abas_ativas||{};return (enabled.campo===true?subCount("campo"):0)+((enabled.testemunho_publico===true||(enabled.testemunho_publico===undefined&&enabled.campo===true))?subCount("carrinho"):0);}return group.categories.reduce((n,k)=>n+filteredForCount(k),0);}
+function groupCount(group){if(group.id==="pregacao"){const enabled=congregation?.abas_ativas||{};return (enabled.campo===true?subCount("campo"):0)+((enabled.testemunho_publico===true||(enabled.testemunho_publico===undefined&&enabled.campo===true))?subCount("testemunho_publico"):0)+(enabled.campo===true?subCount("carrinho"):0);}return group.categories.reduce((n,k)=>n+filteredForCount(k),0);}
 function subCount(key){if(["campo","carrinho","testemunho_publico"].includes(key))return filteredForCount("campo",key);return filteredForCount(key);}
 function updateWeekNavigation(){
  const nav=$("#week-navigation");if(!nav)return;
@@ -180,7 +180,7 @@ function renderCard(i){
 function render(){
  const q=$("#search-input").value.trim().toLocaleLowerCase("pt-BR");
  const shown=items.filter(i=>i.categoria===activeCategory&&inCurrentWeek(i)&&
-  (activeGroup!=="pregacao"||(activeSubcategory==="carrinho"?fieldType(i)==="carrinho":fieldType(i)!=="carrinho"))&&
+  (activeGroup!=="pregacao"||fieldSubcategory(i)===activeSubcategory)&&
   cardText(i).toLocaleLowerCase("pt-BR").includes(q));
  if(activeCategory!=="campo"){$("#program-list").innerHTML='<div class="program-grid">'+shown.map(renderCard).join("")+'</div>';}
  else {

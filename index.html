@@ -9,7 +9,7 @@
   <title>QuadroCong</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="css/style.css?v=accessibility-sheets-upsert-20261130a">
+  <link rel="stylesheet" href="css/style.css?v=accessibility-sheets-import-20261130b">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -37,7 +37,7 @@
     }, true);
   </script>
   <!-- admin.js importa app.js; manter um único ponto de entrada evita executar o app duas vezes. -->
-  <script type="module" src="js/admin.js?v=accessibility-sheets-upsert-20261130a"></script>
+  <script type="module" src="js/admin.js?v=accessibility-sheets-import-20261130b"></script>
 </head>
 <body>
   <div class="app-shell">
@@ -104,7 +104,7 @@
     <div class="modal-header"><div><p class="eyebrow">IMPORTAÇÃO EM LOTE</p><h2>Importar Planilha / Print</h2></div><button class="icon-button" id="close-importer" type="button" aria-label="Fechar"><i class="fa-solid fa-xmark"></i></button></div>
     <div class="importer-content">
       <div class="importer-category"><label for="import-category">Categoria de destino</label><select id="import-category"></select></div>
-      <div class="import-tabs" role="tablist"><button type="button" class="import-tab active" data-import-tab="sheet">Planilha Excel / CSV</button><button type="button" class="import-tab" data-import-tab="image">Leitura de Print / Imagem</button></div>
+      <div class="import-tabs" role="tablist"><button type="button" class="import-tab active" data-import-tab="sheet">Planilha Excel / CSV</button><button type="button" class="import-tab" data-import-tab="image">Leitura de Print / Imagem</button></div><div id="sheet-picker" class="sheet-picker" hidden><label for="source-sheet-select">Aba da planilha</label><select id="source-sheet-select"></select><button id="load-selected-sheet" class="secondary-button" type="button">Gerar prévia desta aba</button></div>
       <section id="import-sheet-panel" class="import-panel"><p class="muted">Baixe o modelo da categoria ou envie um arquivo preenchido.</p><div class="import-actions"><button id="download-template" class="secondary-button" type="button"><i class="fa-solid fa-download"></i> Baixar Planilha Modelo</button><label class="file-button">Selecionar planilha<input id="sheet-file" type="file" accept=".xlsx,.xls,.csv"></label></div></section>
       <section id="import-image-panel" class="import-panel" hidden><p class="muted">Selecione ou cole um print. O OCR é processado no navegador.</p><label class="file-drop" for="image-file"><i class="fa-regular fa-image"></i><strong>Selecionar imagem</strong><span>PNG, JPG, JPEG ou WEBP — ou cole com Ctrl+V</span><input id="image-file" type="file" accept="image/png,image/jpeg,image/webp"></label><div id="importerStatusBox" class="importer-status-box" role="status" aria-live="polite" hidden></div><div id="ocr-progress-wrap" class="ocr-progress-wrap" hidden><div class="ocr-progress-label"><span id="ocr-status">Preparando OCR...</span><strong id="ocr-percent">0%</strong></div><progress id="ocr-progress" max="100" value="0"></progress></div></section>
       <section id="import-preview" class="import-preview" hidden><div class="preview-heading"><div><h3>Conferir antes de publicar</h3><p id="preview-count" class="muted"></p></div><button id="add-preview-row" class="secondary-button compact" type="button">+ Adicionar linha</button></div><div id="preview-cards" class="preview-cards"></div><div class="publish-actions"><button id="publish-import" class="primary-button" type="button">Publicar Tudo no Quadro</button></div><p id="import-error" class="form-error" hidden></p></section>

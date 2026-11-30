@@ -1,6 +1,7 @@
 import "./app.js?v=accessibility-sheets-import-20261130b";
+import { GOOGLE_CLIENT_ID } from "./config.js";
 const $=s=>document.querySelector(s);
-let deps=null,rows=[],busy=false;
+let deps=null,rows=[],busy=false,googleAccessToken="",googleTokenExpiresAt=0,googleTokenClient=null;
 const esc=v=>deps.app().escapeHtml(v),cat=()=>$("#import-category").value||deps.getCategory();
 const fields={
  campo:[["tipo_campo","Tipo de campo"],["dirigente","Dirigente"],["local_saida","Local de saída"],["observacao","Observação"]],
@@ -638,33 +639,146 @@ function buildExtraImportOptions(){
  const status=$("#importerStatusBox"),progress=$("#ocr-progress-wrap");
  if(status)tabs.insertAdjacentElement("afterend",status);
  if(progress)status?.insertAdjacentElement("afterend",progress);
- $("#import-image-panel").insertAdjacentHTML("afterend",'<section id="import-pdf-panel" class="import-panel" hidden><p class="muted">Importe PDFs com texto ou documentos digitalizados. PDFs digitalizados serão processados pelo OCR já utilizado nas imagens.</p><label class="file-button">Selecionar PDF<input id="pdf-file" type="file" accept="application/pdf,.pdf"></label></section><section id="import-google-panel" class="import-panel" hidden><p class="muted">Aceita links de edição e links publicados, inclusive com gid da aba. Para liberar a leitura: <strong>Compartilhar → Acesso geral → Qualquer pessoa com o link → Leitor</strong>.</p><label for="google-sheet-url">Link da planilha Google</label><input id="google-sheet-url" type="url" placeholder="https://docs.google.com/spreadsheets/d/..." autocomplete="url"><button id="import-google-sheet" class="secondary-button" type="button">Ler Google Sheets</button><p id="google-sheet-help" class="muted" role="status"></p></section>');
+ $("#import-image-panel").insertAdjacentHTML("afterend",'<section id="import-pdf-panel" class="import-panel" hidden><p class="muted">Importe PDFs com texto ou documentos digitalizados. PDFs digitalizados serão processados pelo OCR já utilizado nas imagens.</p><label class="file-button">Selecionar PDF<input id="pdf-file" type="file" accept="application/pdf,.pdf"></label></section><section id="import-google-panel" class="import-panel" hidden><p class="muted">Conecte a conta Google que tem acesso à planilha restrita. A permissão é somente de leitura e o token permanece apenas nesta sessão do navegador.</p><div id="google-account-controls" class="google-account-controls"><button id="connect-google-account" class="secondary-button" type="button">Conectar Conta Google</button><span id="google-account-status" class="muted" role="status">Conta Google não conectada</span><button id="disconnect-google-account" class="text-button" type="button" hidden>Desconectar / trocar conta</button></div><label for="google-sheet-url">Link da planilha Google</label><input id="google-sheet-url" type="url" placeholder="https://docs.google.com/spreadsheets/d/..." autocomplete="url"><button id="import-google-sheet" class="secondary-button" type="button">Ler Google Sheets</button><p id="google-sheet-help" class="muted" role="status"></p></section>');
+}
+function googleTokenActive(){return Boolean(googleAccessToken&&Date.now()<googleTokenExpiresAt-30000);}
+function updateGoogleAccountStatus(){
+ const status=$("#google-account-status"),connect=$("#connect-google-account"),disconnect=$("#disconnect-google-account");
+ if(!status)return;
+ const active=googleTokenActive();status.textContent=active?"Conta Google conectada":"Conta Google não conectada";
+ status.style.color=active?"#237a45":"";
+ if(connect)connect.textContent=active?"Trocar conta Google":"Conectar Conta Google";
+ if(disconnect)disconnect.hidden=!active;
+}
+function connectGoogleAccount(){
+ if(!window.google?.accounts?.oauth2)throw new Error("O serviço de login Google ainda está carregando. Aguarde alguns segundos e tente novamente.");
+ if(!GOOGLE_CLIENT_ID)throw new Error("O Client ID do Google não está configurado.");
+ if(!googleTokenClient){
+  googleTokenClient=window.google.accounts.oauth2.initTokenClient({
+   client_id:GOOGLE_CLIENT_ID,
+   scope:"https://www.googleapis.com/auth/drive.readonly",
+   callback:response=>{
+    if(response?.error){googleAccessToken="";googleTokenExpiresAt=0;updateGoogleAccountStatus();statusBox("Não foi possível conectar a conta Google: "+(response.error_description||response.error),"error");return;}
+    googleAccessToken=response.access_token||"";
+    googleTokenExpiresAt=Date.now()+(Number(response.expires_in)||3600)*1000;
+    updateGoogleAccountStatus();
+    statusBox("Conta Google conectada. Agora você pode ler planilhas restritas às quais essa conta tem acesso.","success");
+   }
+  });
+ }
+ googleTokenClient.requestAccessToken({prompt:googleAccessToken?"select_account":"consent"});
+}
+function disconnectGoogleAccount(){
+ const oldToken=googleAccessToken;googleAccessToken="";googleTokenExpiresAt=0;updateGoogleAccountStatus();
+ if(oldToken&&window.google?.accounts?.oauth2?.revoke)window.google.accounts.oauth2.revoke(oldToken,()=>{});
+ statusBox("Conta desconectada desta sessão. Conecte outra conta quando desejar.","info");
 }
 async function readGoogleSheet(url){
  const help=$("#google-sheet-help");help.textContent="Verificando acesso e abas disponíveis...";
- try{const u=new URL(url.trim()),p=u.pathname.split("/").filter(Boolean);if(u.protocol!=="https:"||!u.hostname.toLowerCase().endsWith("docs.google.com"))throw Error("Cole um link HTTPS válido do Google Sheets.");
- const pos=p.indexOf("spreadsheets"),pubId=pos>=0&&p[pos+1]==="d"&&p[pos+2]==="e",id=pos>=0&&p[pos+1]==="d"?(pubId?p[pos+3]:p[pos+2]):"";if(!id)throw Error("Não foi possível identificar o ID da planilha.");
- const hash=new URLSearchParams(u.hash.startsWith("#")?u.hash.slice(1):u.hash),gid=u.searchParams.get("gid")??hash.get("gid"),published=pubId||p.includes("pub")||p.includes("pubhtml");
- const endpoint=new URL("https://docs.google.com"+(published?(pubId?"/spreadsheets/d/e/"+encodeURIComponent(id)+"/pub":"/spreadsheets/d/"+encodeURIComponent(id)+"/pub"):"/spreadsheets/d/"+encodeURIComponent(id)+"/export"));endpoint.searchParams.set(published?"output":"format","xlsx");
- const res=await fetch(endpoint,{mode:"cors",credentials:"omit"});if(!res.ok)throw Error(res.status===401||res.status===403?"A planilha está privada. Defina Compartilhar → Acesso geral → Qualquer pessoa com o link → Leitor.":"O Google não liberou a exportação (HTTP "+res.status+").");
- const buf=await res.arrayBuffer();if(!buf.byteLength)throw Error("O Google retornou uma planilha vazia.");prepareWorkbook(XLSX.read(buf,{type:"array",cellDates:true}),gid,"Google Sheets");
- }catch(e){const msg=e.message||"Não foi possível acessar a planilha.";help.textContent=msg;if(/privada|permissão|leitor|login/i.test(msg))statusBox(msg,"warning");else if(e instanceof TypeError)statusBox("Falha de acesso/CORS. Confirme “Qualquer pessoa com o link pode ler” ou publique a planilha na Web.","warning");else statusBox(msg,"error");}
+ try{
+  const u=new URL(url.trim()),p=u.pathname.split("/").filter(Boolean);
+  if(u.protocol!=="https:"||!u.hostname.toLowerCase().endsWith("docs.google.com"))throw Error("Cole um link HTTPS válido do Google Sheets.");
+  const pos=p.indexOf("spreadsheets"),pubId=pos>=0&&p[pos+1]==="d"&&p[pos+2]==="e",id=pos>=0&&p[pos+1]==="d"?(pubId?p[pos+3]:p[pos+2]):"";
+  if(!id)throw Error("Não foi possível identificar o ID da planilha.");
+  const hash=new URLSearchParams(u.hash.startsWith("#")?u.hash.slice(1):u.hash),gid=u.searchParams.get("gid")??hash.get("gid"),published=pubId||p.includes("pub")||p.includes("pubhtml");
+  let res;
+  if(googleTokenActive()&&!published){
+   const endpoint=new URL("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(id)+"/export");
+   endpoint.searchParams.set("mimeType","application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+   res=await fetch(endpoint,{headers:{Authorization:"Bearer "+googleAccessToken}});
+   if(res.status===401){googleAccessToken="";googleTokenExpiresAt=0;updateGoogleAccountStatus();throw Error("A sessão Google expirou. Conecte novamente sua conta e tente ler a planilha.");}
+   if(!res.ok){let detail="";try{const body=await res.json();detail=body.error?.message||"";}catch(_){}throw Error("A API do Google Drive não conseguiu exportar a planilha (HTTP "+res.status+"). "+detail);}
+  }else{
+   const endpoint=new URL("https://docs.google.com"+(published?(pubId?"/spreadsheets/d/e/"+encodeURIComponent(id)+"/pub":"/spreadsheets/d/"+encodeURIComponent(id)+"/pub"):"/spreadsheets/d/"+encodeURIComponent(id)+"/export"));
+   endpoint.searchParams.set(published?"output":"format","xlsx");
+   res=await fetch(endpoint,{mode:"cors",credentials:"omit"});
+   if(!res.ok)throw Error(res.status===401||res.status===403?"A planilha parece restrita. Clique em “Conectar Conta Google” e use uma conta que tenha acesso à planilha.":"O Google não liberou a exportação pública (HTTP "+res.status+"). Conecte uma conta Google com permissão de leitura.");
+  }
+  if(!res.ok)throw Error("Falha ao exportar a planilha (HTTP "+res.status+").");
+  const buf=await res.arrayBuffer();if(!buf.byteLength)throw Error("O Google retornou uma planilha vazia.");
+  prepareWorkbook(XLSX.read(buf,{type:"array",cellDates:true}),gid,"Google Sheets");
+ }catch(e){
+  const msg=e.message||"Não foi possível acessar a planilha.";
+  const guidance=googleTokenActive()?"Verifique se a conta conectada tem acesso de leitor à planilha e se o Client ID OAuth está autorizado para este domínio.":"Se a planilha for restrita, clique em “Conectar Conta Google” e autentique uma conta que tenha acesso. O fluxo público continua disponível para planilhas liberadas por link.";
+  help.textContent=msg;
+  if(e instanceof TypeError)statusBox("Falha de acesso/CORS. "+guidance,"warning");
+  else statusBox(msg+" "+guidance,/restrit|privad|permiss|401|403|CORS/i.test(msg)?"warning":"error");
+ }
 }
 
 let pendingWorkbook=null,pendingPreferredGid=null;
 function monthDate(value,year){const t=String(value||"").toLocaleLowerCase("pt-BR").normalize("NFD").replace(/[\u0300-\u036f]/g,""),m=t.match(/(?:segunda|terca|quarta|quinta|sexta|sabado|domingo)(?:-feira)?[\s,]*(\d{1,2})\s*[\/.-]\s*([a-z]+)/i)||t.match(/(\d{1,2})\s*[\/.-]\s*([a-z]+)/i);if(!m)return null;const ms={janeiro:1,fevereiro:2,marco:3,abril:4,maio:5,junho:6,julho:7,agosto:8,setembro:9,outubro:10,novembro:11,dezembro:12},mo=ms[m[2].toLowerCase()];if(!mo)return null;const y=Number(year)||new Date().getFullYear(),d=new Date(y,mo-1,Number(m[1]));return d.getFullYear()===y&&d.getMonth()===mo-1?y+"-"+String(mo).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"):null;}
 function inferredYear(wb,n){const s=[n,wb?.__quadroFileName,wb?.Props?.Title,wb?.Props?.Subject].filter(Boolean).join(" "),m=s.match(/20\d{2}/);return m?Number(m[0]):new Date().getFullYear();}
-function parseSpeakerArrangement(rows,year){let h=-1,heads=[];for(let i=0;i<Math.min(rows.length,30);i++){const a=rows[i].map(normOCR);if(a.some(x=>["data","dia","dataevento"].includes(x))&&a.some(x=>x.includes("oradorquevem"))&&a.some(x=>x.includes("oradorquevai"))){h=i;heads=a;break;}}if(h<0)return [];
- const find=(fn,start=-1)=>heads.findIndex((x,i)=>i>start&&fn(x)),dc=find(x=>["data","dia","dataevento"].includes(x)),come=find(x=>x.includes("oradorquevem")),c1=find(x=>x==="congregacao"||x.includes("congregacaodoorador"),come),n1=find(x=>x.includes("numero")||x.startsWith("ntema")||x==="tema",c1),t1=find(x=>x==="titulo"||x.includes("temadodiscurso")||x==="tema",n1),go=find(x=>x.includes("oradorquevai")),c2=find(x=>x==="congregacao"||x.includes("congregacaodestino"),go),n2=find(x=>x.includes("numero")||x.startsWith("ntema")||x==="tema",c2),t2=find(x=>x==="titulo"||x.includes("temadodiscurso")||x==="tema",n2),out=[];
- for(const row of rows.slice(h+1)){const raw=row[dc]??"",d0=dateISO(raw),date=/^20\d{2}-\d{2}-\d{2}$/.test(d0||"")?d0:monthDate(raw,year),v=i=>String(row[i]??"").trim(),a=v(come),b=v(go),special=row.find(x=>/\b(stream|congresso|visita)\b/i.test(String(x||"")));if(!date)continue;const d={};
- if(a){d.orador=a;if(c1>=0)d.congregacao_orador=v(c1);if(n1>=0)d.tema_numero=v(n1);if(t1>=0)d.tema=v(t1);}
- if(b){d.orador_sai=b;if(c2>=0)d.congregacao_destino=v(c2);if(n2>=0)d.tema_sai_numero=v(n2);if(t2>=0)d.tema_sai=v(t2);}
- if(special)d.evento_especial=String(special).trim();if(!a&&!b&&!special)continue;out.push({data_evento:date,hora_evento:"",titulo:special?String(special).trim():"Discurso público",detalhes:d,observacao:""});
- }return out;}
-function parseFieldHybrid(rows,year){const out=[],dates=[];rows.forEach((r,ri)=>r.forEach((cell,c)=>{const iso=monthDate(cell,year);if(iso)dates.push({r:ri,c,iso});}));
- for(const x of dates){const vals=[];for(let r=x.r+1;r<Math.min(rows.length,x.r+7);r++){const v=String(rows[r]?.[x.c]??"").trim();if(v)vals.push(v);}if(!vals.length)continue;const ti=vals.findIndex(v=>/\b\d{1,2}[:h]\d{2}\b/i.test(v)),hora=ti>=0?vals[ti].replace(/h/i,":"):"",rest=vals.filter((v,i)=>i!==ti),d={};if(rest[0])d.dirigente=rest[0];if(rest[1])d.local_saida=rest[1];if(rest[2])d.observacao=rest[2];out.push({data_evento:x.iso,hora_evento:hora,titulo:"",detalhes:d,observacao:d.observacao||""});}
- const seen=new Set(out.map(x=>x.data_evento+"|"+x.hora_evento)),hi=rows.findIndex(r=>{const a=r.map(normOCR);return a.some(x=>["dia","data","dataevento"].includes(x))&&a.some(x=>x.includes("hora"))&&a.some(x=>x.includes("dirigente"));});
- if(hi>=0){const a=rows[hi].map(normOCR),c={date:a.findIndex(x=>["dia","data","dataevento"].includes(x)),time:a.findIndex(x=>x.includes("hora")),leader:a.findIndex(x=>x.includes("dirigente")),place:a.findIndex(x=>x.includes("local")),note:a.findIndex(x=>x.includes("observacao"))};for(const row of rows.slice(hi+1)){const raw=row[c.date]??"",v=dateISO(raw),date=/^20\d{2}-\d{2}-\d{2}$/.test(v||"")?v:monthDate(raw,year);if(!date)continue;const hora=String(row[c.time]??"").trim(),key=date+"|"+hora;if(seen.has(key))continue;const d={};if(c.leader>=0&&row[c.leader])d.dirigente=String(row[c.leader]).trim();if(c.place>=0&&row[c.place])d.local_saida=String(row[c.place]).trim();if(c.note>=0&&row[c.note])d.observacao=String(row[c.note]).trim();out.push({data_evento:date,hora_evento:hora,titulo:"",detalhes:d,observacao:d.observacao||""});seen.add(key);}}return out;}
+function parseSpeakerArrangement(rows,year){
+ const specialTerms=["stream","assembleia","congresso","visita","celebracao","discursoespecial","reuniaoespecial","transmissaobetel"];
+ const isSpecial=value=>{const n=normOCR(value);return specialTerms.some(term=>n.includes(term));};
+ let h=-1,heads=[];
+ for(let i=0;i<Math.min(rows.length,40);i++){
+  const a=rows[i].map(normOCR);
+  if(a.some(x=>["data","dia","dataevento"].includes(x))&&a.some(x=>x.includes("oradorquevem"))&&a.some(x=>x.includes("oradorquevai"))){h=i;heads=a;break;}
+ }
+ if(h<0)return [];
+ const find=(label,start=0)=>heads.findIndex((x,i)=>i>=start&&(x===label||x.includes(label)));
+ const dc=find("data"),come=find("oradorquevem"),go=find("oradorquevai");
+ if(dc<0||come<0||go<0)return [];
+ const c1=find("congregacao",come+1),n1=find("tema",c1+1),t1=n1>=0?n1+1:-1;
+ const c2=find("congregacao",go+1),n2=find("tema",c2+1),t2=n2>=0?n2+1:-1;
+ const out=[];
+ for(const row of rows.slice(h+1)){
+  const raw=row[dc]??"",d0=dateISO(raw),date=/^20\d{2}-\d{2}-\d{2}$/.test(d0||"")?d0:monthDate(raw,year);
+  if(!date)continue;
+  const v=i=>i>=0?String(row[i]??"").trim():"";
+  let incoming=v(come),incomingCong=v(c1),outgoing=v(go),outgoingCong=v(c2);
+  const specialCell=row.find(x=>isSpecial(x)),special=specialCell?String(specialCell).trim():"";
+  if(normOCR(incoming)==="local"&&incomingCong&&!isSpecial(incomingCong)){const person=incomingCong;incoming=person;incomingCong="Local";}
+  if(normOCR(outgoing)==="local"&&outgoingCong&&!isSpecial(outgoingCong)){const person=outgoingCong;outgoing=person;outgoingCong="Local";}
+  const incomingTheme=v(t1),outgoingTheme=v(t2),incomingNumber=v(n1),outgoingNumber=v(n2);
+  if(!incoming&&!outgoing&&!special)continue;
+  const d={};
+  if(incoming){d.orador=incoming;if(incomingCong)d.congregacao_orador=incomingCong;if(incomingNumber)d.tema_numero=incomingNumber;if(incomingTheme)d.tema=incomingTheme;}
+  if(outgoing){d.orador_sai=outgoing;if(outgoingCong)d.congregacao_destino=outgoingCong;if(outgoingNumber)d.tema_sai_numero=outgoingNumber;if(outgoingTheme)d.tema_sai=outgoingTheme;}
+  if(special)d.evento_especial=special;
+  out.push({data_evento:date,hora_evento:"",titulo:special||"Discurso público",detalhes:d,observacao:""});
+ }
+ return out;
+}
+function parseFieldHybrid(rows,year){
+ const out=[],dates=[];
+ rows.forEach((r,ri)=>r.forEach((cell,c)=>{const iso=monthDate(cell,year);if(iso)dates.push({r:ri,c,iso});}));
+ const timePattern=/\b\d{1,2}\s*[:h]\s*\d{2}\b/i;
+ for(const x of dates){
+  const vals=[];
+  for(let r=x.r+1;r<Math.min(rows.length,x.r+9);r++){
+   const value=String(rows[r]?.[x.c]??"").trim();
+   if(value)vals.push(value);
+  }
+  if(!vals.length)continue;
+  const ti=vals.findIndex(v=>timePattern.test(v));
+  const hora=ti>=0?vals[ti].replace(/\s+/g,"").replace(/h/i,":"):"";
+  const rest=vals.filter((v,i)=>i!==ti),d={};
+  if(rest[0])d.dirigente=rest[0];
+  if(rest[1])d.local_saida=rest[1];
+  if(rest[2])d.observacao=rest.slice(2).join(" · ");
+  if(hora||d.dirigente||d.local_saida||d.observacao)out.push({data_evento:x.iso,hora_evento:hora,titulo:"",detalhes:d,observacao:d.observacao||""});
+ }
+ const seen=new Set(out.map(x=>x.data_evento+"|"+x.hora_evento));
+ const hi=rows.findIndex(r=>{const a=r.map(normOCR);return a.some(x=>["dia","data","dataevento"].includes(x))&&a.some(x=>x.includes("hora"))&&a.some(x=>x.includes("dirigente"));});
+ if(hi>=0){
+  const a=rows[hi].map(normOCR),c={date:a.findIndex(x=>["dia","data","dataevento"].includes(x)),time:a.findIndex(x=>x.includes("hora")),leader:a.findIndex(x=>x.includes("dirigente")),place:a.findIndex(x=>x.includes("local")),note:a.findIndex(x=>x.includes("observacao"))};
+  for(const row of rows.slice(hi+1)){
+   const raw=row[c.date]??"",v=dateISO(raw),date=/^20\d{2}-\d{2}-\d{2}$/.test(v||"")?v:monthDate(raw,year);
+   if(!date)continue;
+   const hora=c.time>=0?String(row[c.time]??"").trim():"",d={};
+   if(c.leader>=0&&String(row[c.leader]??"").trim())d.dirigente=String(row[c.leader]).trim();
+   if(c.place>=0&&String(row[c.place]??"").trim())d.local_saida=String(row[c.place]).trim();
+   if(c.note>=0&&String(row[c.note]??"").trim())d.observacao=String(row[c.note]).trim();
+   if(!hora&&!d.dirigente&&!d.local_saida&&!d.observacao)continue;
+   const key=date+"|"+hora;if(seen.has(key))continue;
+   out.push({data_evento:date,hora_evento:hora,titulo:"",detalhes:d,observacao:d.observacao||""});seen.add(key);
+  }
+ }
+ return out;
+}
 function parseSelectedSheet(wb,i){const name=wb.SheetNames[i],sheet=wb.Sheets[name],rows=XLSX.utils.sheet_to_json(sheet,{header:1,defval:"",raw:false}),year=inferredYear(wb,name);if(cat()==="campo"){const p=parseFieldHybrid(rows,year);if(p.length)return p;}if(cat()==="fim_de_semana"){const p=parseSpeakerArrangement(rows,year);if(p.length)return p;}return XLSX.utils.sheet_to_json(sheet,{defval:""}).map(normalize);}
 function prepareWorkbook(wb,gid,source){pendingWorkbook=wb;pendingPreferredGid=gid==null?null:String(gid);const s=$("#source-sheet-select"),picker=$("#sheet-picker");s.innerHTML="";wb.SheetNames.forEach((name,i)=>{const meta=wb.Workbook?.Sheets?.[i]||{},o=document.createElement("option");o.value=String(i);o.textContent=name+(meta.Hidden?" (oculta)":"");o.dataset.gid=String(meta.sheetId??"");s.append(o);});const preferred=pendingPreferredGid===null?-1:wb.SheetNames.findIndex((_,i)=>String(wb.Workbook?.Sheets?.[i]?.sheetId??"")===pendingPreferredGid);s.value=String(preferred>=0?preferred:0);picker.hidden=false;$("#google-sheet-help").textContent=source+" carregado: "+wb.SheetNames.length+" aba(s). Selecione a aba e gere a prévia.";}
 function loadSelectedSheet(){if(!pendingWorkbook)return fail("Carregue primeiro um arquivo ou link do Google Sheets.");const i=Number($("#source-sheet-select").value),name=pendingWorkbook.SheetNames[i];if(!name)return fail("Selecione uma aba válida.");const p=parseSelectedSheet(pendingWorkbook,i);if(!p.length)throw Error("A aba “"+name+"” não contém registros reconhecíveis.");showRows(p);$("#google-sheet-help").textContent="Prévia gerada da aba “"+name+"”. Revise os selos antes de publicar.";}
@@ -693,6 +807,9 @@ function initImporter(options){
  $("#source-sheet-select").addEventListener("change",()=>{$("#import-preview").hidden=true;});
  $("#image-file").addEventListener("change",e=>{e.preventDefault();e.stopPropagation();const file=e.currentTarget.files?.[0];if(file)readImage(file);});
  $("#pdf-file").addEventListener("change",e=>{e.preventDefault();e.stopPropagation();const file=e.currentTarget.files?.[0];if(file)readPdf(file);});
+ $("#connect-google-account").addEventListener("click",()=>{try{connectGoogleAccount();}catch(e){statusBox(e.message||"Não foi possível iniciar o login Google.","warning");}});
+ $("#disconnect-google-account").addEventListener("click",disconnectGoogleAccount);
+ updateGoogleAccountStatus();
  $("#import-google-sheet").addEventListener("click",()=>{const url=$("#google-sheet-url").value.trim();if(!url)return fail("Cole o link da planilha Google.");readGoogleSheet(url);});
  $("#importer-dialog").addEventListener("paste",e=>{const it=[...(e.clipboardData?.items||[])].find(x=>x.type.startsWith("image/"));if(it){e.preventDefault();readImage(it.getAsFile());}});
  $("#preview-cards").addEventListener("click",e=>{const b=e.target.closest("[data-remove]");if(b){rows=collect();rows.splice(Number(b.dataset.remove),1);render();}});

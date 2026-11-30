@@ -1,11 +1,11 @@
-import "./app.js?v=accessibility-sheets-import-20261130b";
+import "./app.js?v=pdf-date-validation-20261130";
 import { GOOGLE_CLIENT_ID } from "./config.js";
 const $=s=>document.querySelector(s);
 let deps=null,rows=[],busy=false,googleAccessToken="",googleTokenExpiresAt=0,googleTokenClient=null;
 const esc=v=>deps.app().escapeHtml(v),cat=()=>$("#import-category").value||deps.getCategory();
 const fields={
  campo:[["tipo_campo","Tipo de campo"],["dirigente","Dirigente"],["local_saida","Local de saída"],["observacao","Observação"]],
- reuniao_meio_semana:[["presidente","Presidente"],["tesouros","Tesouros"],["ministerio","Ministério"],["vida_crista","Vida Cristã"],["estudo_dirigente","Estudo bíblico — Dirigente"],["estudo_leitor","Estudo bíblico — Leitor"],["observacao","Observação"]],
+ reuniao_meio_semana:[["presidente","Presidente"],["leitura_biblica","Leitura bíblica"],["oracao_inicial","Oração inicial"],["oracao_final","Oração final"],["canticos","Cânticos"],["cantico_inicial","Cântico inicial"],["cantico_meio","Cântico intermediário"],["cantico_final","Cântico final"],["video","Vídeo"],["camera","Câmera"],["indicador_entrada","Indicador Entrada"],["indicador_auditorio","Indicador Auditório"],["tesouros","Tesouros"],["ministerio","Ministério"],["vida_crista","Vida Cristã"],["estudo_dirigente","Estudo bíblico — Dirigente"],["estudo_leitor","Estudo bíblico — Leitor"],["observacao","Observação"]],
  fim_de_semana:[["presidente","Presidente"],["orador","Orador que vem"],["congregacao_orador","Congregação do orador"],["tema_numero","Nº do tema"],["tema","Tema do discurso"],["orador_sai","Orador que vai"],["congregacao_destino","Congregação de destino"],["tema_sai_numero","Nº do tema de destino"],["tema_sai","Tema de destino"],["evento_especial","Evento especial"],["sentinela_dirigente","A Sentinela — Dirigente"],["sentinela_leitor","A Sentinela — Leitor"],["observacao","Observação"]],
  designacoes_mecanicas:[["presidencia","Presidência"],["suporte_video","Suporte de Vídeo / JW Library"],["indicador_auditorio","Indicador Auditório"],["indicador_entrada","Indicador Entrada"],["camera","Câmera"],["extras","Microfone / Som"],["observacao","Observação"]],
  escalas:[["periodo","Período"],["equipe","Equipe / Grupo"],["tarefa","Tarefa"],["observacao","Observação"]]
@@ -18,18 +18,22 @@ const cols=(includeWitness=rows.length===0||rows.some(isWitnessRecord))=>[["data
 function dateISO(v){
  if(v instanceof Date&&!isNaN(v))return v.getFullYear()+"-"+String(v.getMonth()+1).padStart(2,"0")+"-"+String(v.getDate()).padStart(2,"0");
  if(typeof v==="number"&&XLSX.SSF){const p=XLSX.SSF.parse_date_code(v);if(p)return p.y+"-"+String(p.m).padStart(2,"0")+"-"+String(p.d).padStart(2,"0");}
- const s=String(v??"").trim();let m=s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);if(m)return m[1]+"-"+m[2].padStart(2,"0")+"-"+m[3].padStart(2,"0");
- m=s.match(/^(\d{1,2})[\/.-](\d{1,2})(?:[\/.-](\d{2,4}))?$/);if(m){let y=m[3]?Number(m[3]):new Date().getFullYear();if(y<100)y+=2000;return y+"-"+m[2].padStart(2,"0")+"-"+m[1].padStart(2,"0");}return s;
+ const raw=String(v??"").trim();if(!raw)return "";
+ const m=raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+ if(m){const y=+m[1],mo=+m[2],d=+m[3],dt=new Date(y,mo-1,d);return dt.getFullYear()===y&&dt.getMonth()===mo-1&&dt.getDate()===d?y+"-"+String(mo).padStart(2,"0")+"-"+String(d).padStart(2,"0"):"";}
+ return parseDateOCR(raw)?.iso||raw;
 }
 function normalize(raw){
  const norm=s=>String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]/g,"");
  const find=(...keys)=>{const wanted=new Set(keys.flat().filter(Boolean).map(norm));const k=Object.keys(raw).find(x=>wanted.has(norm(x)));return k===undefined?"":raw[k];};
  const d={};importFields().forEach(([key,label])=>{const v=find(norm(label),norm(key),...(headerAliases[key]||[]));if(v!==""&&v!=null)d[key]=String(v).trim();});
  if(cat()==="campo"&&(WITNESS_KEYS.slice(2).some(key=>String(d[key]||"").trim())||norm(d.subcategoria)==="testemunhopublico"||norm(d.tipo_campo)==="testemunhopublico"))d.subcategoria="testemunho_publico";
+ if(cat()==="reuniao_meio_semana"){d.indicadores={entrada:d.indicador_entrada||"",auditorio:d.indicador_auditorio||""};if(!d.canticos)d.canticos=[d.cantico_inicial,d.cantico_meio,d.cantico_final].filter(Boolean).join(" · ");}
  return {data_evento:dateISO(find("dataevento","data")),hora_evento:String(find("hora","horaevento")||"").trim(),titulo:String(find("titulo","atividade","evento")||"").trim(),detalhes:d,observacao:d.observacao||""};
 }
 function naturalKey(item){const k=[cat(),item.data_evento||""];if(cat()==="campo"||cat()==="escalas")k.push(String(item.hora_evento||"").trim(),String(item.detalhes?.tipo_campo||"").trim().toLowerCase(),String(item.detalhes?.subcategoria||"").trim().toLowerCase());return k.join("|");}
-function dedupeRows(list){const m=new Map();list.forEach(x=>{if(x&&Object.values(x).some(v=>String(v??"").trim()))m.set(naturalKey(x),{...x,detalhes:{...(x.detalhes||{})}});});return [...m.values()];}
+function hasImportContent(item){const meaningful=value=>{if(value==null)return false;if(Array.isArray(value))return value.some(meaningful);if(typeof value==="object")return Object.values(value).some(meaningful);return String(value).trim()!=="";};return Boolean(String(item?.titulo||"").trim()||String(item?.hora_evento||"").trim()||meaningful(item?.detalhes)||String(item?.observacao||"").trim());}
+function dedupeRows(list){const m=new Map();list.forEach(x=>{if(x&&hasImportContent(x))m.set(naturalKey(x),{...x,detalhes:{...(x.detalhes||{})}});});return [...m.values()];}
 function existingMatch(item){return (deps?.app()?.items||[]).some(x=>{if(x.categoria!==cat()||x.data_evento!==item.data_evento)return false;if(cat()==="campo"||cat()==="escalas")return String(x.hora_evento||"").trim()===String(item.hora_evento||"").trim()&&String(x.detalhes?.tipo_campo||"").trim().toLowerCase()===String(item.detalhes?.tipo_campo||"").trim().toLowerCase()&&String(x.detalhes?.subcategoria||"").trim().toLowerCase()===String(item.detalhes?.subcategoria||"").trim().toLowerCase();return true;});}
 function showRows(a){rows=dedupeRows(a.map(x=>({...x,detalhes:{...(x?.detalhes||{})}})));render();}
 function render(){
@@ -37,9 +41,10 @@ function render(){
  $("#preview-cards").innerHTML=rows.map((r,i)=>{
   const isS140=cat()==="reuniao_meio_semana"&&Array.isArray(r.detalhes?.partes);
   const update=existingMatch(r),status='<span class="import-match '+(update?"update":"new")+'">'+(update?"Atualiza programação existente":"Novo")+'</span>';
-  const base=cols(rows.some(isWitnessRecord)).map(([k,label])=>{const v=k==="data_evento"?r.data_evento:k==="hora_evento"?r.hora_evento:k==="titulo"?r.titulo:k==="observacao"?r.observacao:r.detalhes[k]||"";return '<label class="preview-field '+(["titulo","observacao"].includes(k)?"full":"")+'">'+esc(label)+'<input data-key="'+k+'" value="'+esc(v)+'" '+(k==="data_evento"?'type="date" required':'type="text"')+'></label>';}).join("");
+  const technicalKeys=["leitura_biblica","oracao_inicial","oracao_final","canticos","cantico_inicial","cantico_meio","cantico_final","video","camera","indicador_entrada","indicador_auditorio"];
+  const base=cols(rows.some(isWitnessRecord)).filter(([k])=>!isS140||!technicalKeys.includes(k)).map(([k,label])=>{const v=k==="data_evento"?r.data_evento:k==="hora_evento"?r.hora_evento:k==="titulo"?r.titulo:k==="observacao"?r.observacao:r.detalhes[k]||"";return '<label class="preview-field '+(["titulo","observacao"].includes(k)?"full":"")+'">'+esc(label)+'<input data-key="'+k+'" value="'+esc(v)+'" '+(k==="data_evento"?'type="date" required':'type="text"')+'></label>';}).join("");
   if(!isS140)return '<article class="preview-card" data-row="'+i+'"><div class="preview-card-head"><span>Registro '+(i+1)+'</span>'+status+'<button class="remove-preview" type="button" data-remove="'+i+'">Remover</button></div>'+base+'</article>';
-  const extra=[["leitura_biblica","Leitura bíblica"],["video","Vídeo"],["camera","Câmera"],["indicador_entrada","Indicador Entrada"],["indicador_auditorio","Indicador Auditório"],["cantico_inicial","Cântico inicial"],["oracao_inicial","Oração inicial"],["cantico_meio","Cântico intermediário"],["cantico_final","Cântico final"],["oracao_final","Oração final"],["comentarios_finais_duracao","Duração dos comentários finais"],["estudo_biblico_dirigente","Estudo bíblico — Dirigente"],["estudo_biblico_leitor","Estudo bíblico — Leitor"]];
+  const extra=[["leitura_biblica","Leitura bíblica"],["video","Vídeo"],["camera","Câmera"],["indicador_entrada","Indicador Entrada"],["indicador_auditorio","Indicador Auditório"],["canticos","Cânticos (resumo)"],["cantico_inicial","Cântico inicial"],["oracao_inicial","Oração inicial"],["cantico_meio","Cântico intermediário"],["cantico_final","Cântico final"],["oracao_final","Oração final"],["comentarios_finais_duracao","Duração dos comentários finais"],["estudo_biblico_dirigente","Estudo bíblico — Dirigente"],["estudo_biblico_leitor","Estudo bíblico — Leitor"]];
   const extraHtml='<div class="preview-subhead">Cabeçalho e apoio técnico</div>'+extra.map(([k,label])=>'<label class="preview-field">'+esc(label)+'<input data-detail-key="'+k+'" value="'+esc(r.detalhes[k]||"")+'"></label>').join("");
   const partsHtml='<div class="preview-subhead full">Partes numeradas da reunião</div>'+r.detalhes.partes.map((p,j)=>'<div class="preview-part"><strong>Parte '+p.numero+'</strong><label class="preview-field">Seção<input data-part-index="'+j+'" data-part-key="secao" value="'+esc(p.secao||"")+'"></label><label class="preview-field full">Tema / título<input data-part-index="'+j+'" data-part-key="titulo" value="'+esc(p.titulo||"")+'"></label><label class="preview-field">Duração (min.)<input type="number" min="0" data-part-index="'+j+'" data-part-key="duracao" value="'+esc(p.duracao??"")+'"></label><label class="preview-field">Designado / dupla<input data-part-index="'+j+'" data-part-key="designado" value="'+esc(p.designado||"")+'"></label></div>').join("");
   return '<article class="preview-card s140-preview" data-row="'+i+'"><div class="preview-card-head"><span>Reunião '+(i+1)+' — S-140</span>'+status+'<button class="remove-preview" type="button" data-remove="'+i+'">Remover</button></div>'+base+extraHtml+partsHtml+'</article>';
@@ -51,6 +56,7 @@ function collect(){return [...$("#preview-cards").querySelectorAll(".preview-car
  card.querySelectorAll("[data-detail-key]").forEach(el=>{if(el.value.trim())d[el.dataset.detailKey]=el.value.trim();});
  const parts={};card.querySelectorAll("[data-part-index]").forEach(el=>{const i=Number(el.dataset.partIndex);parts[i]??={...rows[Number(card.dataset.row)]?.detalhes?.partes?.[i]};const key=el.dataset.partKey;parts[i][key]=key==="duracao"?(Number(el.value)||0):el.value.trim();});
  if(Object.keys(parts).length){d.partes=Object.keys(parts).sort((a,b)=>Number(a)-Number(b)).map(k=>parts[k]);d.tesouros=d.partes.filter(x=>x.secao==="tesouros").map(x=>x.titulo).join(" · ");d.ministerio=d.partes.filter(x=>x.secao==="ministerio").map(x=>x.titulo).join(" · ");d.vida_crista=d.partes.filter(x=>x.secao==="vida_crista").map(x=>x.titulo).join(" · ");const study=d.partes.find(x=>x.numero===8);if(study){d.estudo_biblico_dirigente=d.estudo_biblico_dirigente||study.designado;d.estudo_dirigente=d.estudo_biblico_dirigente;d.estudo_biblico_leitor=d.estudo_biblico_leitor||"";d.estudo_leitor=d.estudo_biblico_leitor;}}
+ if(cat()==="reuniao_meio_semana"){d.indicadores={entrada:d.indicador_entrada||"",auditorio:d.indicador_auditorio||""};if(!d.canticos)d.canticos=[d.cantico_inicial,d.cantico_meio,d.cantico_final].filter(Boolean).join(" · ");}
  return r;
  });}
 function fail(msg){$("#import-error").textContent=msg;$("#import-error").hidden=false;}
@@ -73,7 +79,7 @@ function clearStatus(){const box=$("#importerStatusBox");if(box){box.hidden=true
 function template(){const headers=cols(),o={};headers.forEach(([k])=>o[k]=k==="data_evento"?"2026-12-01":"Exemplo "+k);const ws=XLSX.utils.json_to_sheet([o],{header:headers.map(x=>x[0])});ws["!cols"]=headers.map(x=>({wch:Math.max(16,x[1].length+3)}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,cat());XLSX.writeFile(wb,"QuadroCong-modelo-"+cat()+".xlsx");}
 async function readSheet(file){try{const wb=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:true});wb.__quadroFileName=file.name||"";prepareWorkbook(wb,null,"Arquivo");}catch(e){fail(e.message||"Erro ao ler planilha.");}};
 const headerAliases={
- data_evento:["data","datas","date"],hora_evento:["hora","horario"],titulo:["titulo","atividade","evento"],
+ data_evento:["data","datas","date"],hora_evento:["hora","horario"],titulo:["titulo","atividade","evento"],leitura_biblica:["leiturabiblica","leituradabiblia"],oracao_inicial:["oracaoinicial","oracao"],oracao_final:["oracaofinal"],canticos:["canticos"],cantico_inicial:["cantico inicial","cantico1"],cantico_meio:["cantico intermediario","cantico do meio"],cantico_final:["cantico final"],video:["video","videos"],camera:["camera","cameras"],indicador_entrada:["indicadorentrada","indicadoresentrada","entrada"],indicador_auditorio:["indicadorauditorio","indicadoresauditorio","auditorio"],
  dirigente:["dirigente"],local_saida:["local","localdesaida","territorio","territ"],subcategoria:["subcategoria","categoria"],dia_semana:["diasemana","dia"],local_manha:["localmanha","manhalocal"],nomes_manha:["nomesmanha","designadosmanha","publicadoresmanha"],local_tarde:["localtarde","tardelocal"],nomes_tarde:["nomestarde","designadostarde","publicadorestarde"],local_tardinha:["localtardinha","tardinha","localfimdetarde"],nomes_tardinha:["nomestardinha","designadostardinha","publicadorestardinha"],
  presidente:["presidente"],tesouros:["tesouros"],ministerio:["ministerio"],vida_crista:["vidacrista"],
  estudo_dirigente:["dirigenteestudobiblico","estudodirigente"],estudo_leitor:["leitor","estudoleitor"],
@@ -90,13 +96,21 @@ const headerAliases={
 };
 const cleanEdge=s=>String(s||"").replace(/^[\s|_.:;,-]+|[\s|_.:;,-]+$/g,"").replace(/\s{2,}/g," ").trim();
 const normOCR=s=>String(s||"").toLocaleLowerCase("pt-BR").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]/g,"");
-function parseDateOCR(s){
- const m=String(s||"").match(/\b(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})\b/);
- if(!m)return null;
- let day=Number(m[1]),month=Number(m[2]),year=Number(m[3]);if(year<100)year+=2000;
- const d=new Date(year,month-1,day);
- if(d.getFullYear()!==year||d.getMonth()!==month-1||d.getDate()!==day)return null;
- return {iso:year+"-"+String(month).padStart(2,"0")+"-"+String(day).padStart(2,"0"),raw:m[0]};
+const MONTHS_PT={janeiro:1,fevereiro:2,marco:3,abril:4,maio:5,junho:6,julho:7,agosto:8,setembro:9,outubro:10,novembro:11,dezembro:12};
+function makeISODate(day,month,year){const d=Number(day),m=Number(month),y=Number(year);if(!Number.isInteger(d)||!Number.isInteger(m)||!Number.isInteger(y)||y<1900||y>2200)return null;const date=new Date(y,m-1,d);if(date.getFullYear()!==y||date.getMonth()!==m-1||date.getDate()!==d)return null;return y+"-"+String(m).padStart(2,"0")+"-"+String(d).padStart(2,"0");}
+function firstWednesdayInRange(startISO,endISO){const start=new Date(+startISO.slice(0,4),+startISO.slice(5,7)-1,+startISO.slice(8,10)),end=new Date(+endISO.slice(0,4),+endISO.slice(5,7)-1,+endISO.slice(8,10));for(let d=new Date(start);d<=end;d.setDate(d.getDate()+1))if(d.getDay()===3)return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");return startISO;}
+function parseDateOCR(value,yearHint){
+ const raw=String(value||"").trim();if(!raw)return null;const text=raw.toLocaleLowerCase("pt-BR").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\s+/g," "),baseYear=Number(yearHint)||new Date().getFullYear();
+ let m=text.match(/\b(\d{1,2})\s+de\s+(janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\s*(?:a|–|—|-)\s*(\d{1,2})\s+de\s+(janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)(?:\s+de\s+(\d{4}))?/i);
+ if(m){const ma=MONTHS_PT[m[2]],mb=MONTHS_PT[m[4]],ya=Number(m[5])||baseYear,yb=mb<ma?ya+1:ya,start=makeISODate(m[1],ma,ya),end=makeISODate(m[3],mb,yb);if(start&&end&&end>=start)return {iso:firstWednesdayInRange(start,end),raw:m[0],range:true};}
+ m=text.match(/\b(\d{1,2})\s*(?:a|–|—|-)\s*(\d{1,2})\s+de\s+(janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)(?:\s+de\s+(\d{4}))?/i);
+ if(m){const mo=MONTHS_PT[m[3]],y=Number(m[4])||baseYear,start=makeISODate(m[1],mo,y),end=makeISODate(m[2],mo,y);if(start&&end&&end>=start)return {iso:firstWednesdayInRange(start,end),raw:m[0],range:true};}
+ m=text.match(/\b(\d{1,2})\s+de\s+(janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)(?:\s+de\s+(\d{4}))?/i);
+ if(m){const iso=makeISODate(m[1],MONTHS_PT[m[2]],Number(m[3])||baseYear);if(iso)return {iso,raw:m[0]};}
+ m=raw.match(/\b(\d{1,2})[\/.-](\d{1,2})(?:[\/.-](\d{2,4}))?\b/);
+ if(m){let y=Number(m[3])||baseYear;if(y<100)y+=2000;const iso=makeISODate(m[1],m[2],y);if(iso)return {iso,raw:m[0]};}
+ m=raw.match(/\b(\d{4})-(\d{1,2})-(\d{1,2})\b/);if(m){const iso=makeISODate(m[3],m[2],m[1]);if(iso)return {iso,raw:m[0]};}
+ return null;
 }
 function groupOCRLines(words){
  const sorted=words.filter(w=>w?.bbox&&String(w.text||"").trim()).map(w=>({...w,_yc:(w.bbox.y0+w.bbox.y1)/2,_xc:(w.bbox.x0+w.bbox.x1)/2,_h:Math.max(1,w.bbox.y1-w.bbox.y0)})).sort((a,b)=>a._yc-b._yc||a._xc-b._xc);
@@ -552,16 +566,14 @@ function mergeS140WrappedLines(lines){
  }
  return out;
 }
-function parseS140MeetingBlock(block){
- const d={partes:[],video:"",camera:"",indicador_entrada:"",indicador_auditorio:""};
- const secaoByTitle={tesouros:"tesouros",ministerio:"ministerio",vida_crista:"vida_crista"};
+function parseS140MeetingBlock(block,yearHint){
+ const d={partes:[],video:"",camera:"",indicador_entrada:"",indicador_auditorio:"",oracao_inicial:"",oracao_final:"",leitura_biblica:"",canticos:"",indicadores:{entrada:"",auditorio:""}};
  let secao="tesouros";
- const dateLine=block.find(x=>/\d{1,2}[/.]\d{1,2}[/.]\d{2,4}.*Presidente\s*:/i.test(x));
+ const dateLine=block.find(x=>/Presidente\s*:/i.test(x)&&parseDateOCR(x.split(/Presidente\s*:/i)[0],yearHint));
  if(!dateLine)return null;
- const dm=dateLine.match(/(\d{1,2})[/.](\d{1,2})[/.](\d{2,4})\s*\|\s*(.*?)\s+Presidente\s*:\s*(.*)$/i);
- if(!dm)return null;
- const date=parseDateOCR(dm[1]+"/"+dm[2]+"/"+dm[3]);if(!date)return null;
- const reading=cleanEdge(dm[4]),president=cleanEdge(dm[5]);
+ const before=dateLine.slice(0,dateLine.search(/Presidente\s*:/i)).trim(),chunks=before.split("|"),date=parseDateOCR(chunks.shift(),yearHint);
+ if(!date)return null;
+ const reading=cleanEdge(chunks.join(" | ")),president=cleanEdge(dateLine.replace(/^.*?Presidente\s*:/i,""));
  d.leitura_biblica=reading;d.presidente=president;
  for(const lineRaw of block){
   const line=cleanEdge(lineRaw),upper=normOCR(line);
@@ -599,18 +611,23 @@ function parseS140MeetingBlock(block){
  d.tesouros=d.partes.filter(x=>x.secao==="tesouros").map(x=>x.titulo).join(" · ");
  d.ministerio=d.partes.filter(x=>x.secao==="ministerio").map(x=>x.titulo).join(" · ");
  d.vida_crista=d.partes.filter(x=>x.secao==="vida_crista").map(x=>x.titulo).join(" · ");
+ d.canticos=[d.cantico_inicial,d.cantico_meio,d.cantico_final].filter(Boolean).join(" · ");
+ d.indicadores={entrada:d.indicador_entrada,auditorio:d.indicador_auditorio};
  const estudo=d.partes.find(x=>x.numero===8);
  if(estudo){d.estudo_biblico_dirigente=estudo.designado;d.estudo_biblico_leitor="";d.estudo_dirigente=estudo.designado;d.estudo_leitor="";}
+ const hasContent=d.partes.length>0||Boolean((d.presidente&&d.leitura_biblica)||(d.video||d.camera||d.indicador_entrada||d.indicador_auditorio||d.oracao_inicial||d.oracao_final||d.canticos));
+ if(!hasContent)return null;
  return {data_evento:date.iso,hora_evento:"19:00",titulo:"Reunião de Meio de Semana",detalhes:d,observacao:""};
 }
-function parseS140PdfPages(pages){
+
+function parseS140PdfPages(pages,yearHint){
  const output=[];
  for(const page of pages){
   const lines=mergeS140WrappedLines(pdfLines((page.__quadroItems||[])));
   let pending=[],current=null;
-  const flush=()=>{if(current){const parsed=parseS140MeetingBlock(current);if(parsed)output.push(parsed);current=null;}};
+  const flush=()=>{if(current){const parsed=parseS140MeetingBlock(current,yearHint);if(parsed&&validISODate(parsed.data_evento))output.push(parsed);current=null;}};
   for(const line of lines){
-   const isDate=/\d{1,2}[/.]\d{1,2}[/.]\d{2,4}.*Presidente\s*:/i.test(line);
+   const isDate=/Presidente\s*:/i.test(line)&&Boolean(parseDateOCR(line.split(/Presidente\s*:/i)[0],yearHint));
    if(isDate){flush();current=[...pending,line];pending=[];continue;}
    if(/^\s*(?:VIDEO[.:]|C[AÂ]MERA\s*:|INDICADOR\s+(?:ENTRADA|AUDIT[OÓ]RIO)\s*:)/i.test(line)){
     if(current&&current.some(x=>/^20:40/.test(x))){flush();pending.push(line);}else if(current)current.push(line);else pending.push(line);continue;
@@ -629,7 +646,7 @@ async function readPdf(file){
   if(pdf.numPages>20)throw new Error("Este PDF possui "+pdf.numPages+" páginas. Para manter o processamento leve, importe até 20 páginas por vez.");
   const pages=[],allItems=[];
   for(let n=1;n<=pdf.numPages;n++){const page=await pdf.getPage(n),content=await page.getTextContent();page.__quadroItems=content.items||[];if(content.items?.length)allItems.push(...content.items);pages.push(page);$("#ocr-status").textContent="Analisando página "+n+" de "+pdf.numPages+"...";$("#ocr-progress").value=Math.round(n/pdf.numPages*35);}
-  let found=cat()==="reuniao_meio_semana"?parseS140PdfPages(pages):parsePdfTextRows(allItems);
+  let found=cat()==="reuniao_meio_semana"?parseS140PdfPages(pages,inferredYear({__quadroFileName:file.name},file.name)):parsePdfTextRows(allItems);
   if(found.length){showRows(found);const expected=pages.reduce((n,page)=>n+mergeS140WrappedLines(pdfLines(page.__quadroItems||[])).filter(line=>/\d{1,2}[/.]\d{1,2}[/.]\d{2,4}.*Presidente\s*:/i.test(line)).length,0),incomplete=found.filter(x=>(x.detalhes?.partes||[]).length!==8);if(expected>found.length||incomplete.length)statusBox("Leitura parcial: "+found.length+" de "+expected+" reuniões identificadas; "+incomplete.length+" reunião(ões) precisam de conferência das 8 partes. Revise e complete os cards antes de publicar.","warning");else statusBox("PDF lido: "+found.length+" reunião(ões) S-140 identificada(s), com as 8 partes. Revise os cards antes de publicar.","success");return;}
   statusBox("O PDF não contém texto selecionável. Iniciando OCR das páginas...","info");
   worker=await Tesseract.createWorker("por",1,{logger:m=>{if(m.status)$("#ocr-status").textContent=m.status;}});found=[];
@@ -712,7 +729,7 @@ async function readGoogleSheet(url){
 }
 
 let pendingWorkbook=null,pendingPreferredGid=null;
-function monthDate(value,year){const t=String(value||"").toLocaleLowerCase("pt-BR").normalize("NFD").replace(/[\u0300-\u036f]/g,""),m=t.match(/(?:segunda|terca|quarta|quinta|sexta|sabado|domingo)(?:-feira)?[\s,]*(\d{1,2})\s*[\/.-]\s*([a-z]+)/i)||t.match(/(\d{1,2})\s*[\/.-]\s*([a-z]+)/i);if(!m)return null;const ms={janeiro:1,fevereiro:2,marco:3,abril:4,maio:5,junho:6,julho:7,agosto:8,setembro:9,outubro:10,novembro:11,dezembro:12},mo=ms[m[2].toLowerCase()];if(!mo)return null;const y=Number(year)||new Date().getFullYear(),d=new Date(y,mo-1,Number(m[1]));return d.getFullYear()===y&&d.getMonth()===mo-1?y+"-"+String(mo).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"):null;}
+function monthDate(value,year){return parseDateOCR(value,year)?.iso||null;}
 function inferredYear(wb,n){const s=[n,wb?.__quadroFileName,wb?.Props?.Title,wb?.Props?.Subject].filter(Boolean).join(" "),m=s.match(/20\d{2}/);return m?Number(m[0]):new Date().getFullYear();}
 function validISODate(value){const m=String(value||"").match(/^(\d{4})-(\d{2})-(\d{2})$/);if(!m)return false;const d=new Date(Number(m[1]),Number(m[2])-1,Number(m[3]));return d.getFullYear()===Number(m[1])&&d.getMonth()===Number(m[2])-1&&d.getDate()===Number(m[3]);}
 function parseSpeakerArrangement(rows,year){
@@ -848,6 +865,19 @@ function initImporter(options){
  $("#preview-cards").addEventListener("click",e=>{const b=e.target.closest("[data-remove]");if(b){rows=collect();rows.splice(Number(b.dataset.remove),1);render();}});
  $("#preview-cards").addEventListener("change",()=>{rows=collect();render();});
  $("#add-preview-row").addEventListener("click",()=>{rows=collect();rows.push({data_evento:"",hora_evento:"",titulo:"",detalhes:{},observacao:""});render();});
- $("#publish-import").addEventListener("click",async()=>{if(busy)return;rows=dedupeRows(collect());render();if(!rows.length)return;if(rows.some(x=>!/^\\d{4}-\\d{2}-\\d{2}$/.test(x.data_evento)))return fail("Corrija a data de todos os registros antes de publicar.");busy=true;$("#publish-import").disabled=true;$("#import-error").hidden=true;try{const c=deps.getCredentials();const n=await deps.rpc("quadrocong_salvar_lote",{p_codigo:c.codigo,p_pin:c.pin,p_categoria:cat(),p_itens:rows});await deps.app().reload();deps.app().notify((n||rows.length)+" programação(ões) salva(s), sem criar duplicatas.");rows=[];render();$("#importer-dialog").close();}catch(e){fail(e.message||"Não foi possível publicar.");}finally{busy=false;$("#publish-import").disabled=false;}});
+ $("#publish-import").addEventListener("click",async()=>{
+ if(busy)return;
+ rows=dedupeRows(collect());render();if(!rows.length)return;
+ const invalid=rows.map((item,index)=>({item,index})).filter(({item})=>!validISODate(item.data_evento));
+ if(invalid.length){
+  const first=invalid[0],card=$("#preview-cards").querySelector('[data-row="'+first.index+'"]'),dateInput=card?.querySelector('[data-key="data_evento"]'),heading=card?.querySelector(".preview-card-head span")?.textContent||"Registro "+(first.index+1);
+  if(dateInput){dateInput.classList.add("import-date-invalid");dateInput.setAttribute("aria-invalid","true");dateInput.style.border="2px solid #d94b3d";dateInput.style.boxShadow="0 0 0 3px rgba(217,75,61,.15)";dateInput.scrollIntoView({behavior:"smooth",block:"center"});dateInput.focus({preventScroll:true});}
+  return fail("Data vazia ou inválida em "+heading+". Informe uma data válida antes de publicar.");
+ }
+ busy=true;$("#publish-import").disabled=true;$("#import-error").hidden=true;
+ try{const c=deps.getCredentials();const n=await deps.rpc("quadrocong_salvar_lote",{p_codigo:c.codigo,p_pin:c.pin,p_categoria:cat(),p_itens:rows});await deps.app().reload();deps.app().notify((n||rows.length)+" programação(ões) salva(s), sem criar duplicatas.");rows=[];render();$("#importer-dialog").close();}
+ catch(e){fail(e.message||"Não foi possível publicar.");}
+ finally{busy=false;$("#publish-import").disabled=false;}
+});
 }
 export {initImporter};

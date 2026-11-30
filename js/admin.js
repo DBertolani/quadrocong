@@ -12,11 +12,11 @@ function renderTabs(){
   const label=k==="campo"?"Considerações de Campo":v;
   return '<label class="tab-check"><input type="checkbox" data-tab="'+k+'" '+(active[k]===true?"checked":"")+'> '+esc(label)+'</label>';
  });
- const cartEnabled=active.testemunho_publico===true||(active.testemunho_publico===undefined&&active.campo===true);
- rows.splice(1,0,'<label class="tab-check"><input type="checkbox" data-tab="testemunho_publico" '+(cartEnabled?"checked":"")+'> Testemunho Público</label>');
+ const cartEnabled=active.testemunho_publico===true;
+ rows.splice(1,0,'<label class="tab-check"><input type="checkbox" data-tab="testemunho_publico" '+(cartEnabled?"checked":"")+' > Testemunho Público</label>','<label class="tab-check"><input type="checkbox" data-tab="grupos_campo" '+(active.grupos_campo===true?"checked":"")+' > Grupos de Campo</label>');
  $("#tab-settings").innerHTML=rows.join("");
 }
-function renderItems(){const list=app().items.filter(x=>x.categoria===category());$("#admin-items").innerHTML=list.length?list.map(i=>'<div class="admin-item"><span><strong>'+esc(app().dateText(i.data_evento))+'</strong>'+(i.titulo?" · "+esc(i.titulo):"")+'</span><span class="admin-item-actions"><button class="small-action" data-edit="'+i.id+'" type="button" aria-label="Editar"><i class="fa-solid fa-pen"></i></button><button class="small-action" data-delete="'+i.id+'" type="button" aria-label="Excluir"><i class="fa-solid fa-trash"></i></button></span></div>').join(""):"<p class='muted'>Nenhum item cadastrado nesta categoria.</p>";}
+function renderItems(){const month=$("#admin-items-month")?.value||"";const list=app().items.filter(x=>x.categoria===category()&&(!month||String(x.data_evento||"").slice(0,7)===month));$("#admin-items").innerHTML=list.length?list.map(i=>'<div class="admin-item"><span><strong>'+esc(app().dateText(i.data_evento))+'</strong>'+(i.titulo?" · "+esc(i.titulo):"")+'</span><span class="admin-item-actions"><button class="small-action" data-edit="'+i.id+'" type="button" aria-label="Editar"><i class="fa-solid fa-pen"></i></button><button class="small-action" data-delete="'+i.id+'" type="button" aria-label="Excluir"><i class="fa-solid fa-trash"></i></button></span></div>').join(""):"<p class='muted'>Nenhum item cadastrado nesta categoria.</p>";}
 function todayISO(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
 const DAY_NAMES=["Domingo","Segunda-feira","Terça-feira","Quarta-feira","Quinta-feira","Sexta-feira","Sábado"];
 const SKILLS=[["leitura_biblia","Leitura da Bíblia"],["demonstracao_ajudante","Demonstrações / Ajudante"],["discurso_estudante","Discurso de Estudante"],["testemunho_publico","Testemunho Público"],["mecanicas_video_camera","Vídeo / Câmera"],["mecanicas_indicador","Indicador Entrada / Auditório"],["tesouros_vida_crista","Tesouros / Vida Cristã"],["oracao","Oração"],["leitor_sentinela","Leitor de A Sentinela / EBC"],["dirigente_campo","Dirigente de Campo"],["discurso_publico","Discurso Público"],["presidencia","Presidência"],["estudo_biblico","Estudo Bíblico de Congregação"]];
@@ -60,7 +60,7 @@ async function login(e){
  }catch(e){error("#login-error",e.message||"Falha ao autenticar.");}
 }
 async function saveTabs(){
- try{const a={};$("#tab-settings").querySelectorAll("[data-tab]").forEach(x=>a[x.dataset.tab]=x.checked);const saved=await rpc("quadrocong_atualizar_abas",{p_codigo:adminCode,p_pin:adminPin,p_abas:a});app().congregation.abas_ativas=saved;await app().reload();renderTabs();app().notify("Abas públicas atualizadas.");}
+ try{const a={};$("#tab-settings").querySelectorAll("[data-tab]").forEach(x=>a[x.dataset.tab]=x.checked);await rpc("quadrocong_atualizar_abas",{p_codigo:adminCode,p_pin:adminPin,p_abas:a});app().congregation.abas_ativas={...a};renderTabs();await app().reload();app().congregation.abas_ativas={...a};app().renderTabs();app().notify("Abas públicas atualizadas.");}
  catch(e){app().notify(e.message||"Não foi possível salvar as abas.");}
 }
 async function saveItem(e){
@@ -86,7 +86,7 @@ async function saveItem(e){
 }
 $("#admin-login-form").addEventListener("submit",login);
 $("#save-tabs").addEventListener("click",saveTabs);
-$("#admin-category").addEventListener("change",()=>{$("#item-form").hidden=true;renderItems();});
+$("#admin-category").addEventListener("change",()=>{$("#item-form").hidden=true;renderItems();});$("#admin-items-month").value=todayISO().slice(0,7);$("#admin-items-month").addEventListener("change",renderItems);$("#admin-items-all").addEventListener("click",()=>{$("#admin-items-month").value="";renderItems();});
 $("#new-item").addEventListener("click",()=>buildForm(null));
 $("#cancel-item").addEventListener("click",()=>$("#item-form").hidden=true);
 $("#item-form").addEventListener("submit",saveItem);

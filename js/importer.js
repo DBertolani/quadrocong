@@ -100,15 +100,15 @@ const MONTHS_PT={janeiro:1,fevereiro:2,marco:3,abril:4,maio:5,junho:6,julho:7,ag
 function makeISODate(day,month,year){const d=Number(day),m=Number(month),y=Number(year);if(!Number.isInteger(d)||!Number.isInteger(m)||!Number.isInteger(y)||y<1900||y>2200)return null;const date=new Date(y,m-1,d);if(date.getFullYear()!==y||date.getMonth()!==m-1||date.getDate()!==d)return null;return y+"-"+String(m).padStart(2,"0")+"-"+String(d).padStart(2,"0");}
 function firstWednesdayInRange(startISO,endISO){const start=new Date(+startISO.slice(0,4),+startISO.slice(5,7)-1,+startISO.slice(8,10)),end=new Date(+endISO.slice(0,4),+endISO.slice(5,7)-1,+endISO.slice(8,10));for(let d=new Date(start);d<=end;d.setDate(d.getDate()+1))if(d.getDay()===3)return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");return startISO;}
 function parseDateOCR(value,yearHint){
- const raw=String(value||"").trim();if(!raw)return null;const text=raw.toLocaleLowerCase("pt-BR").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\s+/g," "),baseYear=Number(yearHint)||new Date().getFullYear();
+ const raw=String(value||"").trim();if(!raw)return null;const text=raw.toLocaleLowerCase("pt-BR").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/\s+/g," "),baseYear=Number(yearHint)||new Date().getFullYear(),yearForMonth=month=>{const now=new Date(),delta=Number(month)-(now.getMonth()+1);return !yearHint&&delta < -6?baseYear+1:baseYear;};
  let m=text.match(/\b(\d{1,2})\s+de\s+(janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\s*(?:a|–|—|-)\s*(\d{1,2})\s+de\s+(janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)(?:\s+de\s+(\d{4}))?/i);
- if(m){const ma=MONTHS_PT[m[2]],mb=MONTHS_PT[m[4]],ya=Number(m[5])||baseYear,yb=mb<ma?ya+1:ya,start=makeISODate(m[1],ma,ya),end=makeISODate(m[3],mb,yb);if(start&&end&&end>=start)return {iso:firstWednesdayInRange(start,end),raw:m[0],range:true};}
+ if(m){const ma=MONTHS_PT[m[2]],mb=MONTHS_PT[m[4]],ya=Number(m[5])||yearForMonth(ma),yb=mb<ma?ya+1:ya,start=makeISODate(m[1],ma,ya),end=makeISODate(m[3],mb,yb);if(start&&end&&end>=start)return {iso:firstWednesdayInRange(start,end),raw:m[0],range:true};}
  m=text.match(/\b(\d{1,2})\s*(?:a|–|—|-)\s*(\d{1,2})\s+de\s+(janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)(?:\s+de\s+(\d{4}))?/i);
- if(m){const mo=MONTHS_PT[m[3]],y=Number(m[4])||baseYear,start=makeISODate(m[1],mo,y),end=makeISODate(m[2],mo,y);if(start&&end&&end>=start)return {iso:firstWednesdayInRange(start,end),raw:m[0],range:true};}
+ if(m){const mo=MONTHS_PT[m[3]],y=Number(m[4])||yearForMonth(mo),start=makeISODate(m[1],mo,y),end=makeISODate(m[2],mo,y);if(start&&end&&end>=start)return {iso:firstWednesdayInRange(start,end),raw:m[0],range:true};}
  m=text.match(/\b(\d{1,2})\s+de\s+(janeiro|fevereiro|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)(?:\s+de\s+(\d{4}))?/i);
- if(m){const iso=makeISODate(m[1],MONTHS_PT[m[2]],Number(m[3])||baseYear);if(iso)return {iso,raw:m[0]};}
+ if(m){const iso=makeISODate(m[1],MONTHS_PT[m[2]],Number(m[3])||yearForMonth(MONTHS_PT[m[2]]));if(iso)return {iso,raw:m[0]};}
  m=raw.match(/\b(\d{1,2})[\/.-](\d{1,2})(?:[\/.-](\d{2,4}))?\b/);
- if(m){let y=Number(m[3])||baseYear;if(y<100)y+=2000;const iso=makeISODate(m[1],m[2],y);if(iso)return {iso,raw:m[0]};}
+ if(m){let y=Number(m[3])||yearForMonth(Number(m[2]));if(m[3]&&y<100)y+=2000;const iso=makeISODate(m[1],m[2],y);if(iso)return {iso,raw:m[0]};}
  m=raw.match(/\b(\d{4})-(\d{1,2})-(\d{1,2})\b/);if(m){const iso=makeISODate(m[3],m[2],m[1]);if(iso)return {iso,raw:m[0]};}
  return null;
 }
@@ -646,7 +646,7 @@ async function readPdf(file){
   if(pdf.numPages>20)throw new Error("Este PDF possui "+pdf.numPages+" páginas. Para manter o processamento leve, importe até 20 páginas por vez.");
   const pages=[],allItems=[];
   for(let n=1;n<=pdf.numPages;n++){const page=await pdf.getPage(n),content=await page.getTextContent();page.__quadroItems=content.items||[];if(content.items?.length)allItems.push(...content.items);pages.push(page);$("#ocr-status").textContent="Analisando página "+n+" de "+pdf.numPages+"...";$("#ocr-progress").value=Math.round(n/pdf.numPages*35);}
-  let found=cat()==="reuniao_meio_semana"?parseS140PdfPages(pages,inferredYear({__quadroFileName:file.name},file.name)):parsePdfTextRows(allItems);
+  let found=cat()==="reuniao_meio_semana"?parseS140PdfPages(pages,/20\d{2}/.test(file.name)?inferredYear({__quadroFileName:file.name},file.name):null):parsePdfTextRows(allItems);
   if(found.length){showRows(found);const expected=pages.reduce((n,page)=>n+mergeS140WrappedLines(pdfLines(page.__quadroItems||[])).filter(line=>/\d{1,2}[/.]\d{1,2}[/.]\d{2,4}.*Presidente\s*:/i.test(line)).length,0),incomplete=found.filter(x=>(x.detalhes?.partes||[]).length!==8);if(expected>found.length||incomplete.length)statusBox("Leitura parcial: "+found.length+" de "+expected+" reuniões identificadas; "+incomplete.length+" reunião(ões) precisam de conferência das 8 partes. Revise e complete os cards antes de publicar.","warning");else statusBox("PDF lido: "+found.length+" reunião(ões) S-140 identificada(s), com as 8 partes. Revise os cards antes de publicar.","success");return;}
   statusBox("O PDF não contém texto selecionável. Iniciando OCR das páginas...","info");
   worker=await Tesseract.createWorker("por",1,{logger:m=>{if(m.status)$("#ocr-status").textContent=m.status;}});found=[];
@@ -870,9 +870,15 @@ function initImporter(options){
  rows=dedupeRows(collect());render();if(!rows.length)return;
  const invalid=rows.map((item,index)=>({item,index})).filter(({item})=>!validISODate(item.data_evento));
  if(invalid.length){
-  const first=invalid[0],card=$("#preview-cards").querySelector('[data-row="'+first.index+'"]'),dateInput=card?.querySelector('[data-key="data_evento"]'),heading=card?.querySelector(".preview-card-head span")?.textContent||"Registro "+(first.index+1);
-  if(dateInput){dateInput.classList.add("import-date-invalid");dateInput.setAttribute("aria-invalid","true");dateInput.style.border="2px solid #d94b3d";dateInput.style.boxShadow="0 0 0 3px rgba(217,75,61,.15)";dateInput.scrollIntoView({behavior:"smooth",block:"center"});dateInput.focus({preventScroll:true});}
-  return fail("Data vazia ou inválida em "+heading+". Informe uma data válida antes de publicar.");
+  const headings=[];
+  invalid.forEach(({index})=>{
+   const card=$("#preview-cards").querySelector('[data-row="'+index+'"]'),dateInput=card?.querySelector('[data-key="data_evento"]'),heading=card?.querySelector(".preview-card-head span")?.textContent||"Registro "+(index+1);
+   headings.push(heading);
+   if(dateInput){dateInput.classList.add("import-date-invalid");dateInput.setAttribute("aria-invalid","true");dateInput.style.border="2px solid #d94b3d";dateInput.style.boxShadow="0 0 0 3px rgba(217,75,61,.15)";}
+  });
+  const first=invalid[0],firstCard=$("#preview-cards").querySelector('[data-row="'+first.index+'"]'),firstInput=firstCard?.querySelector('[data-key="data_evento"]');
+  if(firstInput){firstInput.scrollIntoView({behavior:"smooth",block:"center"});firstInput.focus({preventScroll:true});}
+  return fail("Data vazia ou inválida em: "+headings.join(", ")+". Informe as datas indicadas antes de publicar.");
  }
  busy=true;$("#publish-import").disabled=true;$("#import-error").hidden=true;
  try{const c=deps.getCredentials();const n=await deps.rpc("quadrocong_salvar_lote",{p_codigo:c.codigo,p_pin:c.pin,p_categoria:cat(),p_itens:rows});await deps.app().reload();deps.app().notify((n||rows.length)+" programação(ões) salva(s), sem criar duplicatas.");rows=[];render();$("#importer-dialog").close();}

@@ -16,7 +16,7 @@ function mechanicalIcon(key,fallback="fa-circle-info"){
 }
 
 const supabase=window.supabase?.createClient&&SUPABASE_URL.startsWith("https://")&&SUPABASE_ANON_KEY.startsWith("ey")?window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY):null;
-let congregation=null,items=[],activeCategory=null,activeGroup=null,activeSubcategory=null,activeDirectionFilter="vem",periodOffset=0,periodMode="week";
+let congregation=null,items=[],congregationConfig={mwb_dia:3,mwb_hora:"19:00",fds_dia:6,fds_hora:"18:00",campo_horarios:[{dia:6,hora:"09:00"},{dia:0,hora:"09:00"}]},publicadores=[],activeCategory=null,activeGroup=null,activeSubcategory=null,activeDirectionFilter="vem",periodOffset=0,periodMode="week";
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function normalizeISODate(value){
  const raw=String(value??"").trim();
@@ -343,7 +343,7 @@ async function openCongregation(code){
  if(!supabase){showEntry();notify("Configure URL e chave anon do Supabase em js/config.js.");return;}
  loading(true);$("#entry-screen").hidden=true;
  try{const r=await withTimeout(supabase.rpc("quadrocong_obter_publica",{p_codigo:code}),"A consulta da congregação");if(r.error)throw r.error;congregation=Array.isArray(r.data)?r.data[0]:r.data;if(!congregation){showEntry();notify("Código não encontrado ou congregação inativa.");return;}
- localStorage.setItem("quadrocong_codigo",congregation.codigo_acesso);const publicUrl=new URL(location.href);publicUrl.searchParams.set("c",congregation.codigo_acesso);history.replaceState({},"",publicUrl);$("#congregation-name").textContent=congregation.nome;$("#congregation-location").textContent=congregation.cidade_uf||"";$("#public-screen").hidden=false;await loadItems();
+ localStorage.setItem("quadrocong_codigo",congregation.codigo_acesso);try{const cfg=await withTimeout(supabase.rpc("quadrocong_obter_config_horarios",{p_codigo_acesso:congregation.codigo_acesso}),"As configurações da congregação");if(!cfg.error&&cfg.data)congregationConfig={...congregationConfig,...cfg.data};}catch(e){console.warn("Configurações padrão indisponíveis; usando valores locais.",e);}const publicUrl=new URL(location.href);publicUrl.searchParams.set("c",congregation.codigo_acesso);history.replaceState({},"",publicUrl);$("#congregation-name").textContent=congregation.nome;$("#congregation-location").textContent=congregation.cidade_uf||"";$("#public-screen").hidden=false;await loadItems();
  }catch(e){showEntry();notify(e.message||"Não foi possível carregar a programação.");}finally{loading(false);}
 }
 function shareText(i){
@@ -377,10 +377,10 @@ settingsToggle.addEventListener("click",e=>{e.stopPropagation();const opening=se
 settingsPopover.addEventListener("click",e=>e.stopPropagation());
 document.addEventListener("pointerdown",e=>{if(!settingsPopover.hidden&&!e.target.closest(".settings-wrap"))closeSettings();});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!settingsPopover.hidden)closeSettings();});
-$("#open-admin").addEventListener("click",()=>{closeSettings();$("#admin-code").value=getCode();$("#admin-dialog").showModal();});
+function openAdminDialog(){closeSettings();$("#admin-code").value=getCode();$("#admin-dialog").showModal();} $("#open-admin").addEventListener("click",openAdminDialog); $("#open-congregation-settings").addEventListener("click",()=>{closeSettings();if(window.QuadroCongAdmin?.isAuthenticated?.())window.QuadroCongAdmin.showSection("configuracoes");else openAdminDialog();});
 $("#code-form").addEventListener("submit",e=>{e.preventDefault();const c=$("#congregation-code").value.trim().toLowerCase();if(c){const url=new URL(location.href);url.searchParams.set("c",c);history.replaceState({},"",url);openCongregation(c);}});
 
 $("#close-admin").addEventListener("click",()=>$("#admin-dialog").close());
-window.QuadroCong={get supabase(){return supabase;},get congregation(){return congregation;},get items(){return items;},categories:CATEGORIES,fields:FIELDS,get activeCategory(){return activeCategory;},set activeCategory(v){activeCategory=v;},get activeGroup(){return activeGroup;},reload:loadItems,render,notify,escapeHtml:esc,dateText,openCongregation};
+window.QuadroCong={get supabase(){return supabase;},get congregation(){return congregation;},get items(){return items;},get config(){return congregationConfig;},set config(v){congregationConfig=v||{};},get publicadores(){return publicadores;},set publicadores(v){publicadores=Array.isArray(v)?v:[];},categories:CATEGORIES,fields:FIELDS,get activeCategory(){return activeCategory;},set activeCategory(v){activeCategory=v;},get activeGroup(){return activeGroup;},reload:loadItems,render,notify,escapeHtml:esc,dateText,openCongregation};
 if(window.__quadroCongBootTimer)clearTimeout(window.__quadroCongBootTimer);
 const code=new URLSearchParams(location.search).get("c")?.trim().toLowerCase();if(code){$("#congregation-code").value=code;openCongregation(code);}else showEntry();

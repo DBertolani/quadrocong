@@ -135,14 +135,16 @@ function extractPublishersFromProgram(){const found=new Map(),items=app().items|
    
    const parts=Array.isArray(d.partes)?d.partes:[];
    const sections=[...(Array.isArray(d.tesouros)?d.tesouros:[]),...(Array.isArray(d.ministerio)?d.ministerio:[]),...(Array.isArray(d.vida_crista)?d.vida_crista:[])];
-   const all=[...parts,...sections];
+   const all=[...parts,...sections],studentNames=[],helperNames=[];
    all.forEach(part=>{if(!part||typeof part!=="object")return;const section=String(part.secao||"").toLowerCase(),title=String(part.titulo||part.tema||part.parte||part.nome_parte||"").toLowerCase(),person=extractorPartName(part),helper=part.ajudante;
-    if(section==="ministerio"||/estudante|ajudante|faça seu melhor|faca seu melhor/.test(title)){if(person)add(person,/ajudante/.test(title)?"demonstracao_ajudante":"discurso_estudante","demo",true);if(helper)add(helper,"demonstracao_ajudante","demo",true);}
+    if(section==="ministerio"||/estudante|ajudante|faça seu melhor|faca seu melhor/.test(title)){if(person){if(/ajudante/.test(title))helperNames.push(person);else studentNames.push(person);}if(helper)helperNames.push(helper);}
     else if(/leitura da biblia|leitura bíblica/.test(title)){add(person,"leitura_biblia","publicador");}
     else if(/tesouros/.test(section+" "+title)){add(person,"tesouros_vida_crista","servo_ministerial");}
     else if(/estudo biblico|estudo bíblico|estudo da congregacao|estudo da congregação/.test(title)){if(/leitor/.test(title))add(person,"leitor_sentinela","servo_ministerial");else add(person,"estudo_biblico","anciao");}
     else if(section==="vida_crista"&&person)add(person,"tesouros_vida_crista","publicador");
    });
+   if(studentNames.length&&helperNames.length){studentNames.forEach(n=>add(n,"discurso_estudante","demo",true));helperNames.forEach(n=>add(n,"demonstracao_ajudante","demo",true));}
+   else{studentNames.forEach(n=>add(n,"discurso_estudante","publicador"));helperNames.forEach(n=>add(n,"demonstracao_ajudante","publicador"));}
    add(d.estudo_dirigente||d.estudo_biblico_dirigente,"estudo_biblico","anciao");
    add(d.estudo_leitor||d.estudo_biblico_leitor,"leitor_sentinela","servo_ministerial");
    if(d.ministerio&&!Array.isArray(d.ministerio)&&typeof d.ministerio==="object"){add(d.ministerio.estudante,"discurso_estudante","demo",true);add(d.ministerio.ajudante,"demonstracao_ajudante","demo",true);}
@@ -154,22 +156,23 @@ function extractPublishersFromProgram(){const found=new Map(),items=app().items|
    add(d.oracao,"oracao","servo_ministerial");
    // Deliberadamente não ler d.orador, d.orador_publico ou campos de orador visitante.
   }else if(cat==="designacoes_mecanicas"){
+   add(d.presidencia,"presidencia","anciao");
    add(d.video||d.suporte_video,"mecanicas_video_camera","publicador");
    add(d.camera,"mecanicas_video_camera","publicador");
    add(d.indicador_entrada,"mecanicas_indicador","publicador");
    add(d.indicador_auditorio,"mecanicas_indicador","publicador");
   }else if(cat==="campo"||cat==="testemunho_publico"){
    add(d.dirigente,"dirigente_campo","servo_ministerial");
-   add(d.publicadores_dupla,"testemunho_publico","publicador");
-   add(d.participantes||d.nomes||d.publicadores,"testemunho_publico","publicador");
+   add(d.publicadores_dupla,"testemunho_publico","campo");
+   add(d.participantes||d.nomes||d.publicadores,"testemunho_publico","campo");
    if(d.subcategoria==="testemunho_publico"||d.tipo_campo==="testemunho_publico"||d.tipo_campo==="carrinho"){
-    add([d.nomes_manha,d.nomes_tarde,d.nomes_tardinha],"testemunho_publico","publicador");
+    add([d.nomes_manha,d.nomes_tarde,d.nomes_tardinha],"testemunho_publico","campo");
    }
   }
  });
  return [...found.values()].sort((a,b)=>a.nome.localeCompare(b.nome,"pt-BR"));
 }
-function extractorSuggestion(entry){const hasMale=[...entry.roles].some(r=>r!=="demo"),female=entry.demonstracao&&!hasMale;let genero=female?"F":"M",privilegio="publicador";if(!female){if(entry.roles.has("anciao"))privilegio="anciao";else if(entry.roles.has("servo_ministerial"))privilegio="servo_ministerial";}const aptidoes=Object.fromEntries(SKILLS.map(([k])=>[k,entry.skills.has(k)]));return {genero,privilegio,aptidoes};}
+function extractorSuggestion(entry){const hasMale=[...entry.roles].some(r=>["anciao","servo_ministerial","publicador"].includes(r)),female=entry.demonstracao&&!hasMale;let genero=female?"F":"M",privilegio="publicador";if(!female){if(entry.roles.has("anciao"))privilegio="anciao";else if(entry.roles.has("servo_ministerial"))privilegio="servo_ministerial";}const aptidoes=Object.fromEntries(SKILLS.map(([k])=>[k,entry.skills.has(k)]));return {genero,privilegio,aptidoes};}
 function compareExtractedName(name){const key=extractorNormalize(name),exact=publishers.find(p=>extractorNormalize(p.nome)===key),first=key.split(" ")[0],similar=exact?null:publishers.find(p=>extractorNormalize(p.nome).split(" ")[0]===first);return {exact,similar};}
 let extractedPublishers=[];
 function renderPublisherExtractor(){const list=$("#publisher-extractor-list");list.innerHTML=extractedPublishers.map((entry,index)=>{const suggestion=extractorSuggestion(entry),match=compareExtractedName(entry.nome),groupOptions='<option value="">Sem grupo definido</option>'+fieldGroups.map(g=>'<option value="'+esc(g.id)+'">'+esc(g.nome)+'</option>').join("");return '<article class="extractor-person-row" data-extractor-row="'+index+'"><div class="extractor-person-check"><label><input type="checkbox" data-extract-include '+(match.exact?"":"checked")+' '+(match.exact?'aria-label="Já cadastrado"':'')+'><span></span></label><div><strong>'+esc(entry.nome)+'</strong><small>'+entry.ocorrencias+' ocorrência(s) · '+esc([...entry.skills].map(k=>SKILLS.find(x=>x[0]===k)?.[1]||k).join(", "))+'</small>'+(match.exact?'<span class="extractor-status existing">Já cadastrado</span>':match.similar?'<span class="extractor-status similar">Similar a: '+esc(match.similar.nome)+'</span>':'<span class="extractor-status new">Novo nome</span>')+'</div></div><div class="extractor-person-fields"><label>Nome de exibição<input data-extract-name maxlength="80" value="'+esc(entry.nome)+'"></label><label>Gênero<select data-extract-gender><option value="M" '+(suggestion.genero==="M"?"selected":"")+'>Irmão (M)</option><option value="F" '+(suggestion.genero==="F"?"selected":"")+'>Irmã (F)</option></select></label><label class="extractor-privilege-wrap" '+(suggestion.genero==="F"?"hidden":"")+' >Privilégio<select data-extract-privilege><option value="publicador" '+(suggestion.privilegio==="publicador"?"selected":"")+'>Publicador</option><option value="servo_ministerial" '+(suggestion.privilegio==="servo_ministerial"?"selected":"")+'>Servo Ministerial</option><option value="anciao" '+(suggestion.privilegio==="anciao"?"selected":"")+'>Ancião</option></select></label><label>Grupo de Serviço de Campo<select data-extract-group>'+groupOptions+'</select></label></div></article>';}).join("");

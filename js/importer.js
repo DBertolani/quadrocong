@@ -882,7 +882,7 @@ function initImporter(options){
   return fail("Data vazia ou inválida em: "+headings.join(", ")+". Informe as datas indicadas antes de publicar.");
  }
  const button=$("#publish-import"),original=button.innerHTML;busy=true;button.disabled=true;button.textContent="Salvando...";$("#import-error").hidden=true;
- try{const c=deps.getCredentials();const n=await deps.rpc("quadrocong_salvar_lote",{p_codigo:c.codigo,p_pin:c.pin,p_categoria:cat(),p_itens:rows});await deps.app().reload();deps.feedback?.("✓ "+(n||rows.length)+" programação(ões) publicadas com sucesso!","success",3500);button.textContent="✓ Salvo!";rows=[];render();$("#importer-dialog").close();setTimeout(()=>{button.innerHTML=original;button.disabled=false;},2000);}
+ try{const c=deps.getCredentials();const n=await deps.rpc("quadrocong_salvar_lote",{p_codigo:c.codigo,p_pin:c.pin,p_categoria:cat(),p_itens:rows});await deps.app().reload();deps.feedback?.("✓ "+(n||rows.length)+" programação(ões) publicadas com sucesso!","success",3500);button.textContent="✓ Salvo!";rows=[];render();setTimeout(()=>{$("#importer-dialog").close();button.innerHTML=original;button.disabled=false;},2000);}
  catch(e){fail(e.message||"Não foi possível publicar.");deps.feedback?.("⚠ "+(e.message||"Não foi possível publicar."),"error",6000);button.innerHTML=original;button.disabled=false;}
  finally{busy=false;}
 });

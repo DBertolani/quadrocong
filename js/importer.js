@@ -709,6 +709,7 @@ async function readGoogleSheet(url){
 let pendingWorkbook=null,pendingPreferredGid=null;
 function monthDate(value,year){const t=String(value||"").toLocaleLowerCase("pt-BR").normalize("NFD").replace(/[\u0300-\u036f]/g,""),m=t.match(/(?:segunda|terca|quarta|quinta|sexta|sabado|domingo)(?:-feira)?[\s,]*(\d{1,2})\s*[\/.-]\s*([a-z]+)/i)||t.match(/(\d{1,2})\s*[\/.-]\s*([a-z]+)/i);if(!m)return null;const ms={janeiro:1,fevereiro:2,marco:3,abril:4,maio:5,junho:6,julho:7,agosto:8,setembro:9,outubro:10,novembro:11,dezembro:12},mo=ms[m[2].toLowerCase()];if(!mo)return null;const y=Number(year)||new Date().getFullYear(),d=new Date(y,mo-1,Number(m[1]));return d.getFullYear()===y&&d.getMonth()===mo-1?y+"-"+String(mo).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0"):null;}
 function inferredYear(wb,n){const s=[n,wb?.__quadroFileName,wb?.Props?.Title,wb?.Props?.Subject].filter(Boolean).join(" "),m=s.match(/20\d{2}/);return m?Number(m[0]):new Date().getFullYear();}
+function validISODate(value){const m=String(value||"").match(/^(\d{4})-(\d{2})-(\d{2})$/);if(!m)return false;const d=new Date(Number(m[1]),Number(m[2])-1,Number(m[3]));return d.getFullYear()===Number(m[1])&&d.getMonth()===Number(m[2])-1&&d.getDate()===Number(m[3]);}
 function parseSpeakerArrangement(rows,year){
  const specialTerms=["stream","assembleia","congresso","visita","celebracao","discursoespecial","reuniaoespecial","transmissaobetel"];
  const isSpecial=value=>{const n=normOCR(value);return specialTerms.some(term=>n.includes(term));};
@@ -725,11 +726,13 @@ function parseSpeakerArrangement(rows,year){
  const c2=find("congregacao",go+1),n2=find("tema",c2+1),t2=n2>=0?n2+1:-1;
  const out=[];
  for(const row of rows.slice(h+1)){
-  const raw=row[dc]??"",d0=dateISO(raw),date=/^20\d{2}-\d{2}-\d{2}$/.test(d0||"")?d0:monthDate(raw,year);
+  const raw=row[dc]??"",d0=dateISO(raw),date=validISODate(d0)?d0:monthDate(raw,year);
   if(!date)continue;
   const v=i=>i>=0?String(row[i]??"").trim():"";
   let incoming=v(come),incomingCong=v(c1),outgoing=v(go),outgoingCong=v(c2);
-  const specialCell=row.find(x=>isSpecial(x)),special=specialCell?String(specialCell).trim():"";
+  const specialCell=row.find(x=>isSpecial(x));let special=specialCell?String(specialCell).trim():"";
+  if(isSpecial(incoming)){special=special||incoming;incoming="";}
+  if(isSpecial(outgoing)){special=special||outgoing;outgoing="";}
   if(normOCR(incoming)==="local"&&incomingCong&&!isSpecial(incomingCong)){const person=incomingCong;incoming=person;incomingCong="Local";}
   if(normOCR(outgoing)==="local"&&outgoingCong&&!isSpecial(outgoingCong)){const person=outgoingCong;outgoing=person;outgoingCong="Local";}
   const incomingTheme=v(t1),outgoingTheme=v(t2),incomingNumber=v(n1),outgoingNumber=v(n2);
@@ -766,7 +769,7 @@ function parseFieldHybrid(rows,year){
  if(hi>=0){
   const a=rows[hi].map(normOCR),c={date:a.findIndex(x=>["dia","data","dataevento"].includes(x)),time:a.findIndex(x=>x.includes("hora")),leader:a.findIndex(x=>x.includes("dirigente")),place:a.findIndex(x=>x.includes("local")),note:a.findIndex(x=>x.includes("observacao"))};
   for(const row of rows.slice(hi+1)){
-   const raw=row[c.date]??"",v=dateISO(raw),date=/^20\d{2}-\d{2}-\d{2}$/.test(v||"")?v:monthDate(raw,year);
+   const raw=row[c.date]??"",v=dateISO(raw),date=validISODate(v)?v:monthDate(raw,year);
    if(!date)continue;
    const hora=c.time>=0?String(row[c.time]??"").trim():"",d={};
    if(c.leader>=0&&String(row[c.leader]??"").trim())d.dirigente=String(row[c.leader]).trim();

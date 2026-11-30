@@ -105,7 +105,7 @@ function normalizeMeetingItem(item){
  d.ministerio=meetingParts(d.ministerio,d.faca_melhor);
  d.vida_crista=meetingParts(d.vida_crista,d.vidaCrista);
  d.oracao_final=firstMeetingValue(d.oracao_final,d.oracaoFinal);
- const duration=firstMeetingValue(d.comentarios_finais_duracao,d.comentarios_finais,"3").replace(/\\s*min(?:utos?)?\\.?$/i,"").trim();
+ const duration=firstMeetingValue(d.comentarios_finais_duracao,d.comentarios_finais,"3").replace(/\s*min(?:utos?)?\.?$/i,"").trim();
  d.comentarios_finais_duracao=duration||"3";
  const songs=firstMeetingValue(d.canticos);
  d.canticos=songs;
@@ -155,7 +155,7 @@ function renderS140Card(i){
  }).join("");
  const songs=firstMeetingValue(d.canticos,[d.cantico_inicial,d.cantico_meio,d.cantico_final].filter(Boolean));
  const reading=d.leitura_biblica?'<span>Leitura da Bíblia: '+esc(d.leitura_biblica)+'</span>':"";
- const duration=esc(d.comentarios_finais_duracao||"3").replace(/\\s*min(?:utos?)?\\.?$/i,"");
+ const duration=esc(d.comentarios_finais_duracao||"3").replace(/\s*min(?:utos?)?\.?$/i,"");
  return '<article class="program-card card s140-card"><div class="s140-band"><div><strong>'+icon("fa-calendar-days")+' '+esc(dateLabel)+'</strong>'+reading+'</div><b>'+icon("fa-clock")+' '+esc(/h$/i.test(String(i.hora_evento||"19:00").trim())?String(i.hora_evento||"19:00").trim():String(i.hora_evento||"19:00").trim()+"h")+'</b></div>'+tech+
  '<div class="s140-opening"><div class="s140-prayer"><span>'+icon("fa-hands-praying")+' ORAÇÃO INICIAL:</span><strong>'+esc(d.oracao_inicial||"—")+'</strong></div><div class="s140-president"><span>'+icon("fa-user-tie")+' PRESIDENTE</span><strong>'+esc(d.presidente||"—")+'</strong></div></div><div class="s140-sections">'+parts+'</div>'+
  '<div class="s140-closing"><div class="s140-comments"><span>Comentários Finais</span><strong>'+duration+' min</strong></div><div class="s140-final-prayer"><span>'+icon("fa-hands-praying")+' ORAÇÃO FINAL:</span><strong>'+esc(d.oracao_final||"—")+'</strong></div>'+(songs?'<p class="s140-songs">Cânticos: '+esc(songs)+'</p>':"")+'</div><div class="card-footer"><button class="share-button" type="button" data-share="'+esc(i.id)+'"><i class="fa-brands fa-whatsapp"></i> Compartilhar programação da semana</button></div></article>';

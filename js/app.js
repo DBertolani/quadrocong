@@ -394,7 +394,7 @@ $("#menu-admin-logout").addEventListener("click",()=>$("#admin-logout").click())
 $("#close-admin").addEventListener("click",closeAdminDialog);
 adminDialog.addEventListener("click",e=>{if(e.target===adminDialog)closeAdminDialog();});
 adminDialog.addEventListener("close",resetAdminDialogState);
-$("#open-congregation-settings").addEventListener("click",()=>{closeSettings();openAdminDialog("configuracoes");});
+
 window.QuadroCong={get supabase(){return supabase;},get congregation(){return congregation;},get items(){return items;},get config(){return congregationConfig;},set config(v){congregationConfig=v||{};},get publicadores(){return publicadores;},set publicadores(v){publicadores=Array.isArray(v)?v:[];},categories:CATEGORIES,fields:FIELDS,get activeCategory(){return activeCategory;},set activeCategory(v){activeCategory=v;},get activeGroup(){return activeGroup;},reload:loadItems,reloadFieldGroups:loadFieldGroups,render,renderTabs,notify,escapeHtml:esc,dateText,openCongregation,openAdminDialog,closeAdminDialog,setEditorMenuState,get fieldGroups(){return fieldGroups;}};
 if(window.__quadroCongBootTimer)clearTimeout(window.__quadroCongBootTimer);
 const code=new URLSearchParams(location.search).get("c")?.trim().toLowerCase();if(code){$("#congregation-code").value=code;openCongregation(code);}else showEntry();

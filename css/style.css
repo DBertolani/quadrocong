@@ -246,3 +246,29 @@ input,select,textarea{border-color:#d7e2e7;border-radius:11px}
  footer{padding:8px 0 10px;font-size:8px;line-height:1.35}
  footer p:last-child{display:none}
 }
+
+/* Acessibilidade: leitura ampliada, contraste e aproveitamento de tela */
+:root{--font-scale:1}.app-shell{max-width:1180px}.program-card,.s140-card{font-size:calc(1rem * var(--font-scale))}
+.s140-band strong{font-size:clamp(1rem,calc(3.8vw * var(--font-scale)),1.18rem)}
+.s140-band span{font-size:clamp(.82rem,calc(2.8vw * var(--font-scale)),.96rem);color:#fff;opacity:1}
+.s140-band>b{font-size:clamp(1rem,calc(3.5vw * var(--font-scale)),1.15rem)}
+.s140-tech-layout{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:9px 13px;background:#f1f7f4;border-bottom:1px solid #dce8e1}
+.s140-tech-left,.s140-tech-right{display:flex;align-items:center;flex-wrap:wrap;gap:7px 13px;min-width:0}
+.s140-tech-right{border-left:1px solid #cbdad1;padding-left:13px}
+.s140-tech-heading{font-size:.76rem;font-weight:900;letter-spacing:.04em;color:#243b30}
+.s140-tech-chip{display:inline-flex;align-items:center;gap:5px;white-space:normal;color:#172f25;font-size:clamp(.82rem,2vw,.94rem)}
+.s140-tech-chip i{color:#315e4b;font-size:1rem}.s140-tech-chip>span{color:#243b30;font-weight:800}.s140-tech-chip strong{font-size:inherit;color:#0f172a;font-weight:850}
+.s140-prayer span,.s140-final-prayer span{font-size:clamp(.86rem,2.6vw,.98rem);color:#67420c;font-weight:800}
+.s140-prayer strong,.s140-final-prayer strong{font-size:clamp(.92rem,2.8vw,1.04rem);color:#0f172a;font-weight:850}
+.s140-president span{font-size:clamp(.82rem,2.4vw,.94rem);color:#263b4f;font-weight:900}.s140-president strong{font-size:clamp(.98rem,3vw,1.12rem);color:#1d4ed8;font-weight:850}
+.s140-section h4{font-size:clamp(.88rem,2.7vw,1rem);font-weight:900;letter-spacing:.02em}.s140-tesouros h4{color:#2a6b77}.s140-ministerio h4{color:#b98216}.s140-vida_crista h4{color:#942926}
+.s140-part{min-height:36px;gap:7px;padding:5px 0}.s140-number{flex:0 0 24px;width:24px;height:24px;font-size:.82rem;color:#0f172a}
+.s140-part-title{font-size:clamp(.95rem,3.8vw,1.08rem);font-weight:700;color:#0f172a;line-height:1.25}.s140-part-meta{gap:7px}
+.s140-duration{font-size:.82rem;color:#173b2a;background:#e3f2e8;padding:4px 7px;font-weight:900}
+.s140-assignee{font-size:clamp(.92rem,3.1vw,1.04rem);color:#1d4ed8;font-weight:900}.s140-assignee-extra{font-size:clamp(.84rem,2.8vw,.96rem);color:#334155;font-weight:700}
+.s140-comments span,.s140-songs{font-size:.9rem;color:#243b30;font-weight:750}.s140-comments strong{font-size:.82rem;color:#173b2a;font-weight:900}.s140-card .share-button{font-size:.82rem;color:#166534}
+.accessibility-controls{display:flex;align-items:center;gap:4px}.accessibility-controls button{min-width:37px;height:35px;border:1px solid #cbd5e1;border-radius:9px;background:#fff;color:#123b4a;font:800 13px 'Manrope',sans-serif;cursor:pointer}.accessibility-controls button:disabled{opacity:.45;cursor:default}
+.main-tab i{margin-right:4px;font-size:1em}.import-match{display:inline-flex;align-items:center;border-radius:20px;padding:4px 8px;font-size:10px;font-weight:850;white-space:nowrap}
+.import-match.new{background:#e5f5eb;color:#17643a;border:1px solid #a9dfbd}.import-match.update{background:#fff2d8;color:#80520a;border:1px solid #e7c77e}.preview-card-head{flex-wrap:wrap;gap:7px}
+@media(min-width:768px){.s140-tech-layout{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:center}.s140-tech-left,.s140-tech-right{justify-content:flex-start}}
+@media(max-width:767px){.app-shell{padding:0 8px}.s140-tech-layout{grid-template-columns:1fr;gap:5px;padding:7px 10px}.s140-tech-left,.s140-tech-right{gap:6px 12px}.s140-tech-right{border-left:0;border-top:1px solid #d5e2da;padding:5px 0 0}.s140-part{min-height:36px}.s140-part-title{font-size:clamp(.95rem,3.8vw,1.08rem)}.s140-duration{font-size:.82rem}.s140-assignee{font-size:clamp(.92rem,3.1vw,1.04rem)}.accessibility-controls button{min-width:34px;height:33px}}

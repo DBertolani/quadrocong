@@ -71,30 +71,17 @@ function updateWeekNavigation(){
 function seal(date,id){if(date===today())return '<span class="date-seal">HOJE</span>';const next=items.filter(x=>x.categoria===activeCategory&&x.data_evento>today()).sort((a,b)=>a.data_evento.localeCompare(b.data_evento))[0];if(next&&next.id===id)return '<span class="date-seal next">PRÓXIMO</span>';return "";}
 function renderS140Card(i){
  const d=i.detalhes||{},date=new Intl.DateTimeFormat("pt-BR",{weekday:"long",day:"2-digit",month:"2-digit"}).format(localDate(i.data_evento));
- const dateLabel=date.charAt(0).toLocaleUpperCase("pt-BR")+date.slice(1);
- const tech=[["Vídeo",d.video],["Câmera",d.camera],["Entrada",d.indicador_entrada],["Auditório",d.indicador_auditorio]].filter(([,v])=>v);
- const techHtml=tech.map(([label,value])=>'<span class="s140-tech-chip"><span>'+label+':</span> <strong>'+esc(Array.isArray(value)?value.join(" / "):value)+'</strong></span>').join("");
- const sections=[
-  ["tesouros","💎","TESOUROS DA PALAVRA DE DEUS"],
-  ["ministerio","🌾","FAÇA SEU MELHOR NO MINISTÉRIO"],
-  ["vida_crista","🐑","NOSSA VIDA CRISTÃ"]
- ];
- const assigneeHtml=value=>{
-  const names=String(value||"A definir").split("/").map(x=>x.trim()).filter(Boolean);
-  if(names.length>1)return '<strong class="s140-assignee">'+esc(names[0])+'</strong><span class="s140-assignee-extra"> / '+esc(names.slice(1).join(" / "))+'</span>';
-  return '<strong class="s140-assignee">'+esc(names[0]||"A definir")+'</strong>';
- };
- const partsHtml=sections.map(([key,icon,label])=>{
-  const parts=(d.partes||[]).filter(p=>p.secao===key);
-  return parts.length?'<section class="s140-section s140-'+key+'"><h4><span>'+icon+'</span>'+label+'</h4>'+parts.map(p=>'<div class="s140-part"><span class="s140-number">'+esc(p.numero)+'</span><span class="s140-part-title" title="'+esc(p.titulo)+'">'+esc(p.titulo)+'</span><span class="s140-part-meta"><span class="s140-duration">'+esc(p.duracao)+' min</span>'+assigneeHtml(p.designado)+'</span></div>').join("")+'</section>':"";
- }).join("");
- const songLine=[d.cantico_inicial,d.cantico_meio,d.cantico_final].filter(Boolean).join(" • ");
- return '<article class="program-card card s140-card"><div class="s140-band"><div><strong>'+esc(dateLabel)+'</strong><span>Leitura da Bíblia: '+esc(d.leitura_biblica||"Não informada")+'</span></div><b>'+esc(i.hora_evento||"19:00")+'h</b></div>'+
-  (techHtml?'<div class="s140-tech-strip">'+techHtml+'</div>':"")+
-  '<div class="s140-opening"><div class="s140-prayer"><span>🙏 Oração inicial:</span><strong>'+esc(d.oracao_inicial||"—")+'</strong></div><div class="s140-president"><span>👤 PRESIDENTE</span><strong>'+esc(d.presidente||"—")+'</strong></div></div>'+
-  '<div class="s140-sections">'+partsHtml+'</div>'+
-  '<div class="s140-closing"><div class="s140-comments"><span>Comentários finais</span><strong>'+esc(d.comentarios_finais_duracao||"3")+' min</strong></div><div class="s140-final-prayer"><span>🙏 Oração final:</span><strong>'+esc(d.oracao_final||"—")+'</strong></div>'+(songLine?'<p class="s140-songs">Cânticos: '+esc(songLine)+'</p>':"")+'</div>'+
-  '<div class="card-footer"><button class="share-button" type="button" data-share="'+esc(i.id)+'"><i class="fa-brands fa-whatsapp"></i> Compartilhar programação da semana</button></div></article>';
+ const dateLabel=date.charAt(0).toLocaleUpperCase("pt-BR")+date.slice(1),icon=n=>'<i class="fa-solid '+n+'" aria-hidden="true"></i>';
+ const video=Array.isArray(d.video)?d.video.join(" / "):(d.video||"");
+ const left=[["Vídeo",video,"fa-video"],["Câmera",d.camera,"fa-camera"]].filter(x=>x[1]),ind=[["Entrada",d.indicador_entrada,"fa-door-open"],["Auditório",d.indicador_auditorio,"fa-chair"]].filter(x=>x[1]);
+ const tech=(left.length||ind.length)?'<div class="s140-tech-layout"><div class="s140-tech-left">'+left.map(([l,v,ic])=>'<span class="s140-tech-chip">'+icon(ic)+' <span>'+l+':</span> <strong>'+esc(v)+'</strong></span>').join("")+'</div>'+(ind.length?'<div class="s140-tech-right"><span class="s140-tech-heading">INDICADORES</span>'+ind.map(([l,v,ic])=>'<span class="s140-tech-chip">'+icon(ic)+' <span>'+l+':</span> <strong>'+esc(v)+'</strong></span>').join("")+'</div>':"")+'</div>':"";
+ const sections=[["tesouros","fa-gem","TESOUROS DA PALAVRA DE DEUS"],["ministerio","fa-wheat-awn","FAÇA SEU MELHOR NO MINISTÉRIO"],["vida_crista","sheep","NOSSA VIDA CRISTÃ"]];
+ const assignee=v=>{const a=String(v||"A definir").split("/").map(x=>x.trim()).filter(Boolean);return a.length>1?'<strong class="s140-assignee">'+esc(a[0])+'</strong><span class="s140-assignee-extra"> / '+esc(a.slice(1).join(" / "))+'</span>':'<strong class="s140-assignee">'+esc(a[0]||"A definir")+'</strong>';};
+ const parts=sections.map(([key,ic,label])=>{const list=(d.partes||[]).filter(x=>x.secao===key),symbol=ic==="sheep"?"🐑":icon(ic);return list.length?'<section class="s140-section s140-'+key+'"><h4><span>'+symbol+'</span>'+label+'</h4>'+list.map(x=>'<div class="s140-part"><span class="s140-number">'+esc(x.numero)+'</span><span class="s140-part-title" title="'+esc(x.titulo)+'">'+esc(x.titulo)+'</span><span class="s140-part-meta"><span class="s140-duration">'+esc(x.duracao)+' min</span>'+assignee(x.designado)+'</span></div>').join("")+'</section>':"";}).join("");
+ const songs=[d.cantico_inicial,d.cantico_meio,d.cantico_final].filter(Boolean).join(" • ");
+ return '<article class="program-card card s140-card"><div class="s140-band"><div><strong>'+icon("fa-calendar-days")+' '+esc(dateLabel)+'</strong><span>Leitura da Bíblia: '+esc(d.leitura_biblica||"Não informada")+'</span></div><b>'+icon("fa-clock")+' '+esc(i.hora_evento||"19:00")+'h</b></div>'+tech+
+ '<div class="s140-opening"><div class="s140-prayer"><span>'+icon("fa-hands-praying")+' Oração inicial:</span><strong>'+esc(d.oracao_inicial||"—")+'</strong></div><div class="s140-president"><span>'+icon("fa-user-tie")+' PRESIDENTE</span><strong>'+esc(d.presidente||"—")+'</strong></div></div><div class="s140-sections">'+parts+'</div>'+
+ '<div class="s140-closing"><div class="s140-comments"><span>Comentários finais</span><strong>'+esc(d.comentarios_finais_duracao||"3")+' min</strong></div><div class="s140-final-prayer"><span>'+icon("fa-hands-praying")+' Oração final:</span><strong>'+esc(d.oracao_final||"—")+'</strong></div>'+(songs?'<p class="s140-songs">Cânticos: '+esc(songs)+'</p>':"")+'</div><div class="card-footer"><button class="share-button" type="button" data-share="'+esc(i.id)+'"><i class="fa-brands fa-whatsapp"></i> Compartilhar programação da semana</button></div></article>';
 }
 function renderCard(i){
  const d=i.detalhes||{};
@@ -137,7 +124,8 @@ function renderTabs(){
    activeSubcategory=activeCategory;
   }else{activeCategory=current.categories[0];activeSubcategory=null;}
  }
- const main=groups.map(g=>'<button type="button" class="tab-button main-tab '+(g.id===activeGroup?"active":"")+'" data-group="'+g.id+'">'+g.label+' <span class="tab-count">'+groupCount(g)+'</span></button>').join("");
+ const groupIcons={mwb:"fa-book-open",pregacao:"fa-bullhorn",fim:"fa-person-chalkboard",geral:"fa-list-check"};
+ const main=groups.map(g=>'<button type="button" class="tab-button main-tab '+(g.id===activeGroup?"active":"")+'" data-group="'+g.id+'"><i class="fa-solid '+groupIcons[g.id]+'" aria-hidden="true"></i> '+g.label+' <span class="tab-count">'+groupCount(g)+'</span></button>').join("");
  let sub="";
  if(current?.sub){
   const options=activeGroup==="pregacao"?current.sub.filter(([key])=>key==="campo"?enabled.campo===true:(enabled.testemunho_publico===true||(enabled.testemunho_publico===undefined&&enabled.campo===true))):current.sub.filter(([key])=>current.categories.includes(key));
@@ -175,6 +163,11 @@ $("#week-next").addEventListener("click",()=>{periodOffset++;renderTabs();render
 $("#week-today").addEventListener("click",()=>{periodOffset=0;renderTabs();render();});
 $("#period-week").addEventListener("click",()=>{if(periodMode!=="week"){periodMode="week";periodOffset=0;renderTabs();render();}});
 $("#period-month").addEventListener("click",()=>{if(periodMode!=="month"){periodMode="month";periodOffset=0;renderTabs();render();}});
+const FONT_SCALE_KEY="quadrocong-font-scale";
+function applyFontScale(v){const n=Math.min(1.6,Math.max(1,Number(v)||1));document.documentElement.style.setProperty("--font-scale",String(n));try{localStorage.setItem(FONT_SCALE_KEY,String(n));}catch(_){}$("#font-decrease").disabled=n<=1;$("#font-increase").disabled=n>=1.6;}
+let savedFontScale=1;try{savedFontScale=Number(localStorage.getItem(FONT_SCALE_KEY))||1;}catch(_){}applyFontScale(savedFontScale);
+$("#font-decrease").addEventListener("click",()=>applyFontScale((Number(getComputedStyle(document.documentElement).getPropertyValue("--font-scale"))||1)-.1));
+$("#font-increase").addEventListener("click",()=>applyFontScale((Number(getComputedStyle(document.documentElement).getPropertyValue("--font-scale"))||1)+.1));
 $("#code-form").addEventListener("submit",e=>{e.preventDefault();const c=$("#congregation-code").value.trim().toLowerCase();if(c){const url=new URL(location.href);url.searchParams.set("c",c);history.replaceState({},"",url);openCongregation(c);}});
 $("#open-admin").addEventListener("click",()=>{$("#admin-code").value=getCode();$("#admin-dialog").showModal();});
 $("#close-admin").addEventListener("click",()=>$("#admin-dialog").close());

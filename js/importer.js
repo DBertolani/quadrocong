@@ -1,9 +1,9 @@
-import "./app.js?v=week-s140-20261130d";
+import "./app.js?v=accessibility-sheets-upsert-20261130a";
 const $=s=>document.querySelector(s);
 let deps=null,rows=[],busy=false;
 const esc=v=>deps.app().escapeHtml(v),cat=()=>$("#import-category").value||deps.getCategory();
 const fields={
- campo:[["dirigente","Dirigente"],["local_saida","Local de saída"],["observacao","Observação"]],
+ campo:[["tipo_campo","Tipo de campo"],["dirigente","Dirigente"],["local_saida","Local de saída"],["observacao","Observação"]],
  reuniao_meio_semana:[["presidente","Presidente"],["tesouros","Tesouros"],["ministerio","Ministério"],["vida_crista","Vida Cristã"],["estudo_dirigente","Estudo bíblico — Dirigente"],["estudo_leitor","Estudo bíblico — Leitor"],["observacao","Observação"]],
  fim_de_semana:[["presidente","Presidente"],["orador","Orador"],["congregacao_orador","Congregação do orador"],["tema","Tema"],["sentinela_dirigente","A Sentinela — Dirigente"],["sentinela_leitor","A Sentinela — Leitor"],["observacao","Observação"]],
  designacoes_mecanicas:[["presidencia","Presidência"],["suporte_video","Suporte de Vídeo / JW Library"],["indicador_auditorio","Indicador Auditório"],["indicador_entrada","Indicador Entrada"],["camera","Câmera"],["extras","Microfone / Som"],["observacao","Observação"]],
@@ -18,21 +18,25 @@ function dateISO(v){
 }
 function normalize(raw){
  const norm=s=>String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]/g,"");
- const find=(...keys)=>{const k=Object.keys(raw).find(x=>keys.includes(norm(x)));return k===undefined?"":raw[k];};
- const d={};fields[cat()].forEach(([key,label])=>{const v=find(norm(label),norm(key));if(v!==""&&v!=null)d[key]=String(v).trim();});
+ const find=(...keys)=>{const wanted=new Set(keys.flat().filter(Boolean).map(norm));const k=Object.keys(raw).find(x=>wanted.has(norm(x)));return k===undefined?"":raw[k];};
+ const d={};fields[cat()].forEach(([key,label])=>{const v=find(norm(label),norm(key),...(headerAliases[key]||[]));if(v!==""&&v!=null)d[key]=String(v).trim();});
  return {data_evento:dateISO(find("dataevento","data")),hora_evento:String(find("hora","horaevento")||"").trim(),titulo:String(find("titulo","atividade")||"").trim(),detalhes:d,observacao:d.observacao||""};
 }
-function showRows(a){rows=a.filter(x=>x&&Object.values(x).some(v=>String(v??"").trim())).map(x=>({...x,detalhes:{...(x.detalhes||{})}}));render();}
+function naturalKey(item){const k=[cat(),item.data_evento||""];if(cat()==="campo"||cat()==="escalas")k.push(String(item.hora_evento||"").trim(),String(item.detalhes?.tipo_campo||"").trim().toLowerCase());return k.join("|");}
+function dedupeRows(list){const m=new Map();list.forEach(x=>{if(x&&Object.values(x).some(v=>String(v??"").trim()))m.set(naturalKey(x),{...x,detalhes:{...(x.detalhes||{})}});});return [...m.values()];}
+function existingMatch(item){return (deps?.app()?.items||[]).some(x=>{if(x.categoria!==cat()||x.data_evento!==item.data_evento)return false;if(cat()==="campo"||cat()==="escalas")return String(x.hora_evento||"").trim()===String(item.hora_evento||"").trim()&&String(x.detalhes?.tipo_campo||"").trim().toLowerCase()===String(item.detalhes?.tipo_campo||"").trim().toLowerCase();return true;});}
+function showRows(a){rows=dedupeRows(a.map(x=>({...x,detalhes:{...(x?.detalhes||{})}})));render();}
 function render(){
- $("#import-preview").hidden=!rows.length;$("#preview-count").textContent=rows.length+" registro(s) para revisar. Edite os campos antes de publicar.";
+ $("#import-preview").hidden=!rows.length;$("#preview-count").textContent=rows.length+" registro(s) para revisar. Os selos indicam se cada programação será criada ou atualizada.";
  $("#preview-cards").innerHTML=rows.map((r,i)=>{
   const isS140=cat()==="reuniao_meio_semana"&&Array.isArray(r.detalhes?.partes);
+  const update=existingMatch(r),status='<span class="import-match '+(update?"update":"new")+'">'+(update?"Atualiza programação existente":"Novo")+'</span>';
   const base=cols().map(([k,label])=>{const v=k==="data_evento"?r.data_evento:k==="hora_evento"?r.hora_evento:k==="titulo"?r.titulo:k==="observacao"?r.observacao:r.detalhes[k]||"";return '<label class="preview-field '+(["titulo","observacao"].includes(k)?"full":"")+'">'+esc(label)+'<input data-key="'+k+'" value="'+esc(v)+'" '+(k==="data_evento"?'type="date" required':'type="text"')+'></label>';}).join("");
-  if(!isS140)return '<article class="preview-card" data-row="'+i+'"><div class="preview-card-head"><span>Registro '+(i+1)+'</span><button class="remove-preview" type="button" data-remove="'+i+'">Remover</button></div>'+base+'</article>';
+  if(!isS140)return '<article class="preview-card" data-row="'+i+'"><div class="preview-card-head"><span>Registro '+(i+1)+'</span>'+status+'<button class="remove-preview" type="button" data-remove="'+i+'">Remover</button></div>'+base+'</article>';
   const extra=[["leitura_biblica","Leitura bíblica"],["video","Vídeo"],["camera","Câmera"],["indicador_entrada","Indicador Entrada"],["indicador_auditorio","Indicador Auditório"],["cantico_inicial","Cântico inicial"],["oracao_inicial","Oração inicial"],["cantico_meio","Cântico intermediário"],["cantico_final","Cântico final"],["oracao_final","Oração final"],["comentarios_finais_duracao","Duração dos comentários finais"],["estudo_biblico_dirigente","Estudo bíblico — Dirigente"],["estudo_biblico_leitor","Estudo bíblico — Leitor"]];
   const extraHtml='<div class="preview-subhead">Cabeçalho e apoio técnico</div>'+extra.map(([k,label])=>'<label class="preview-field">'+esc(label)+'<input data-detail-key="'+k+'" value="'+esc(r.detalhes[k]||"")+'"></label>').join("");
   const partsHtml='<div class="preview-subhead full">Partes numeradas da reunião</div>'+r.detalhes.partes.map((p,j)=>'<div class="preview-part"><strong>Parte '+p.numero+'</strong><label class="preview-field">Seção<input data-part-index="'+j+'" data-part-key="secao" value="'+esc(p.secao||"")+'"></label><label class="preview-field full">Tema / título<input data-part-index="'+j+'" data-part-key="titulo" value="'+esc(p.titulo||"")+'"></label><label class="preview-field">Duração (min.)<input type="number" min="0" data-part-index="'+j+'" data-part-key="duracao" value="'+esc(p.duracao??"")+'"></label><label class="preview-field">Designado / dupla<input data-part-index="'+j+'" data-part-key="designado" value="'+esc(p.designado||"")+'"></label></div>').join("");
-  return '<article class="preview-card s140-preview" data-row="'+i+'"><div class="preview-card-head"><span>Reunião '+(i+1)+' — S-140</span><button class="remove-preview" type="button" data-remove="'+i+'">Remover</button></div>'+base+extraHtml+partsHtml+'</article>';
+  return '<article class="preview-card s140-preview" data-row="'+i+'"><div class="preview-card-head"><span>Reunião '+(i+1)+' — S-140</span>'+status+'<button class="remove-preview" type="button" data-remove="'+i+'">Remover</button></div>'+base+extraHtml+partsHtml+'</article>';
  }).join("");
 }
 function collect(){return [...$("#preview-cards").querySelectorAll(".preview-card")].map(card=>{
@@ -72,7 +76,7 @@ const headerAliases={
  sentinela_dirigente:["sentinela","dirigentesentinela"],sentinela_leitor:["leitordasentinela"],
  presidencia:["presidencia","presid"],suporte_video:["suportedevideo","video","jwlibrary"],
  indicador_auditorio:["indicadorauditorio","auditorio"],indicador_entrada:["indicadorentrada","entrada"],
- camera:["camera"],extras:["microfone","som"],periodo:["periodo"],equipe:["equipe","grupo"],
+ camera:["camera"],extras:["microfone","som"],tipo_campo:["tipodecampo","tipoarranjo","tipo"],periodo:["periodo"],equipe:["equipe","grupo"],
  tarefa:["tarefa"],observacao:["observacao"],titulo:["titulo","atividade"]
 };
 const cleanEdge=s=>String(s||"").replace(/^[\s|_.:;,-]+|[\s|_.:;,-]+$/g,"").replace(/\s{2,}/g," ").trim();
@@ -631,21 +635,26 @@ function buildExtraImportOptions(){
  const status=$("#importerStatusBox"),progress=$("#ocr-progress-wrap");
  if(status)tabs.insertAdjacentElement("afterend",status);
  if(progress)status?.insertAdjacentElement("afterend",progress);
- $("#import-image-panel").insertAdjacentHTML("afterend",'<section id="import-pdf-panel" class="import-panel" hidden><p class="muted">Importe PDFs com texto ou documentos digitalizados. PDFs digitalizados serão processados pelo OCR já utilizado nas imagens.</p><label class="file-button">Selecionar PDF<input id="pdf-file" type="file" accept="application/pdf,.pdf"></label></section><section id="import-google-panel" class="import-panel" hidden><p class="muted">Cole o link de uma planilha do Google. Planilhas públicas são importadas diretamente; se o acesso exigir login, o sistema identificará a restrição e explicará a autorização necessária.</p><label for="google-sheet-url">Link da planilha Google</label><input id="google-sheet-url" type="url" placeholder="https://docs.google.com/spreadsheets/d/..." autocomplete="url"><button id="import-google-sheet" class="secondary-button" type="button">Ler Google Sheets</button><p id="google-sheet-help" class="muted" role="status"></p></section>');
+ $("#import-image-panel").insertAdjacentHTML("afterend",'<section id="import-pdf-panel" class="import-panel" hidden><p class="muted">Importe PDFs com texto ou documentos digitalizados. PDFs digitalizados serão processados pelo OCR já utilizado nas imagens.</p><label class="file-button">Selecionar PDF<input id="pdf-file" type="file" accept="application/pdf,.pdf"></label></section><section id="import-google-panel" class="import-panel" hidden><p class="muted">Aceita links de edição e links publicados, inclusive com gid da aba. Para liberar a leitura: <strong>Compartilhar → Acesso geral → Qualquer pessoa com o link → Leitor</strong>.</p><label for="google-sheet-url">Link da planilha Google</label><input id="google-sheet-url" type="url" placeholder="https://docs.google.com/spreadsheets/d/..." autocomplete="url"><button id="import-google-sheet" class="secondary-button" type="button">Ler Google Sheets</button><p id="google-sheet-help" class="muted" role="status"></p></section>');
 }
 async function readGoogleSheet(url){
- const help=$("#google-sheet-help");help.textContent="Verificando acesso à planilha...";
+ const help=$("#google-sheet-help");help.textContent="Verificando acesso e aba selecionada da planilha...";
  try{
-  const parsed=new URL(url.trim()),match=parsed.pathname.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
-  if(!/docs\.google\.com$/.test(parsed.hostname)||!match)throw new Error("Cole um link válido do Google Sheets.");
-  const endpoint="https://docs.google.com/spreadsheets/d/"+encodeURIComponent(match[1])+"/export?format=csv&gid="+encodeURIComponent(parsed.searchParams.get("gid")||"0");
-  const response=await fetch(endpoint,{method:"GET",mode:"cors",credentials:"omit"});
-  if(!response.ok)throw new Error(response.status===401||response.status===403?"A planilha parece ser privada ou não está compartilhada para leitura. Para acessá-la, será necessário autorizar uma conta Google por OAuth.":"O Google não liberou a exportação (HTTP "+response.status+"). Verifique se a planilha está publicada ou compartilhada para leitura.");
-  const text=await response.text();if(/<html|accounts\.google\.com|signin/i.test(text.slice(0,1200)))throw new Error("O Google solicitou login: esta planilha é privada ou não está publicada. A leitura privada exige conexão autorizada com uma conta Google (OAuth).");
-  const wb=XLSX.read(text,{type:"string"}),raw=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:""});
-  if(!raw.length)throw new Error("Não foram encontrados registros na primeira aba. Confira se o gid corresponde à aba desejada.");
-  showRows(raw.map(normalize));help.textContent="Importação carregada. Revise os registros antes de publicar.";
- }catch(e){const msg=e.message||"Não foi possível acessar a planilha.";help.textContent=msg;if(/privada|login|OAuth|autoriz/i.test(msg))statusBox(msg+" A leitura privada depende de configuração OAuth do Google; nenhuma senha será solicitada ou armazenada.","warning");else if(e instanceof TypeError)statusBox("O navegador não conseguiu ler a planilha pelo link público. Ela pode ser privada ou o Google pode estar bloqueando a leitura direta (CORS). Para acesso privado será necessária autorização OAuth.","warning");else statusBox(msg,"error");}
+  const parsed=new URL(url.trim()),host=parsed.hostname.toLowerCase(),parts=parsed.pathname.split("/").filter(Boolean);
+  if(parsed.protocol!=="https:"||!host.endsWith("docs.google.com"))throw new Error("Cole um link HTTPS válido do Google Sheets.");
+  const pos=parts.indexOf("spreadsheets"),id=pos>=0&&parts[pos+1]==="d"?parts[pos+2]:"";
+  if(!id)throw new Error("Não foi possível identificar o ID da planilha nesse link.");
+  const gid=parsed.searchParams.get("gid"),published=parts.includes("pub")||parts.includes("pubhtml"),format=(parsed.searchParams.get("output")||"").toLowerCase()==="csv"?"csv":"xlsx";
+  const endpoint=new URL("https://docs.google.com/spreadsheets/d/"+encodeURIComponent(id)+(published?"/pub":"/export"));
+  endpoint.searchParams.set(published?"output":"format",format);if(gid!==null)endpoint.searchParams.set("gid",gid);
+  const response=await fetch(endpoint.toString(),{method:"GET",mode:"cors",credentials:"omit"});
+  if(!response.ok)throw new Error(response.status===401||response.status===403?"A planilha está privada. No Google Sheets, abra Compartilhar → Acesso geral → Qualquer pessoa com o link → Leitor e tente novamente.":"O Google não liberou a exportação (HTTP "+response.status+"). Confira o compartilhamento e a publicação.");
+  const buffer=await response.arrayBuffer();if(!buffer.byteLength)throw new Error("O Google retornou uma planilha vazia.");
+  const wb=XLSX.read(buffer,{type:"array",cellDates:true}),sheet=wb.Sheets[wb.SheetNames[0]];
+  if(!sheet)throw new Error("Não foi encontrada uma aba legível.");
+  const raw=XLSX.utils.sheet_to_json(sheet,{defval:""});if(!raw.length)throw new Error("Não foram encontrados registros na aba selecionada. Confira o gid e os cabeçalhos.");
+  showRows(raw.map(normalize));help.textContent="Planilha lida com sucesso ("+(gid!==null?"aba gid="+gid:"primeira aba")+"). Revise os selos antes de publicar.";
+ }catch(e){const msg=e.message||"Não foi possível acessar a planilha.";help.textContent=msg;if(/privada|permissão|leitor|login/i.test(msg))statusBox(msg,"warning");else if(e instanceof TypeError)statusBox("O navegador não conseguiu ler a exportação pública (possível CORS). Confirme “Qualquer pessoa com o link pode ler” ou publique a planilha na Web.","warning");else statusBox(msg,"error");}
 }
 
 function initImporter(options){
@@ -673,8 +682,8 @@ function initImporter(options){
  $("#import-google-sheet").addEventListener("click",()=>{const url=$("#google-sheet-url").value.trim();if(!url)return fail("Cole o link da planilha Google.");readGoogleSheet(url);});
  $("#importer-dialog").addEventListener("paste",e=>{const it=[...(e.clipboardData?.items||[])].find(x=>x.type.startsWith("image/"));if(it){e.preventDefault();readImage(it.getAsFile());}});
  $("#preview-cards").addEventListener("click",e=>{const b=e.target.closest("[data-remove]");if(b){rows=collect();rows.splice(Number(b.dataset.remove),1);render();}});
- $("#preview-cards").addEventListener("change",()=>{rows=collect();});
+ $("#preview-cards").addEventListener("change",()=>{rows=collect();render();});
  $("#add-preview-row").addEventListener("click",()=>{rows=collect();rows.push({data_evento:"",hora_evento:"",titulo:"",detalhes:{},observacao:""});render();});
- $("#publish-import").addEventListener("click",async()=>{if(busy)return;rows=collect();if(!rows.length)return;if(rows.some(x=>!/^\d{4}-\d{2}-\d{2}$/.test(x.data_evento)))return fail("Corrija a data de todos os registros antes de publicar.");busy=true;$("#publish-import").disabled=true;$("#import-error").hidden=true;try{const c=deps.getCredentials();const n=await deps.rpc("quadrocong_salvar_lote",{p_codigo:c.codigo,p_pin:c.pin,p_categoria:cat(),p_itens:rows});await deps.app().reload();deps.app().notify((n||rows.length)+" registro(s) publicado(s).");rows=[];render();$("#importer-dialog").close();}catch(e){fail(e.message||"Não foi possível publicar.");}finally{busy=false;$("#publish-import").disabled=false;}});
+ $("#publish-import").addEventListener("click",async()=>{if(busy)return;rows=dedupeRows(collect());render();if(!rows.length)return;if(rows.some(x=>!/^\\d{4}-\\d{2}-\\d{2}$/.test(x.data_evento)))return fail("Corrija a data de todos os registros antes de publicar.");busy=true;$("#publish-import").disabled=true;$("#import-error").hidden=true;try{const c=deps.getCredentials();const n=await deps.rpc("quadrocong_salvar_lote",{p_codigo:c.codigo,p_pin:c.pin,p_categoria:cat(),p_itens:rows});await deps.app().reload();deps.app().notify((n||rows.length)+" programação(ões) salva(s), sem criar duplicatas.");rows=[];render();$("#importer-dialog").close();}catch(e){fail(e.message||"Não foi possível publicar.");}finally{busy=false;$("#publish-import").disabled=false;}});
 }
 export {initImporter};

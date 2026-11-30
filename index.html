@@ -9,7 +9,7 @@
   <title>QuadroCong</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="css/style.css?v=compact-mwb-month-20261130a">
+  <link rel="stylesheet" href="css/style.css?v=accessibility-sheets-upsert-20261130a">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -37,13 +37,13 @@
     }, true);
   </script>
   <!-- admin.js importa app.js; manter um único ponto de entrada evita executar o app duas vezes. -->
-  <script type="module" src="js/admin.js?v=compact-mwb-month-20261130a"></script>
+  <script type="module" src="js/admin.js?v=accessibility-sheets-upsert-20261130a"></script>
 </head>
 <body>
   <div class="app-shell">
     <header class="topbar">
       <a class="brand" href="./" aria-label="QuadroCong início"><span class="brand-mark"><i class="fa-solid fa-calendar-check"></i></span><span>Quadro<span class="brand-light">Cong</span></span></a>
-      <button class="icon-button lock-button" id="open-admin" type="button" aria-label="Área do Responsável" title="Área do Responsável"><i class="fa-solid fa-lock"></i></button>
+      <div class="accessibility-controls" role="group" aria-label="Tamanho do texto"><button id="font-decrease" type="button" aria-label="Diminuir tamanho do texto" title="Diminuir texto">A−</button><button id="font-increase" type="button" aria-label="Aumentar tamanho do texto" title="Aumentar texto">A+</button></div><button class="icon-button lock-button" id="open-admin" type="button" aria-label="Área do Responsável" title="Área do Responsável"><i class="fa-solid fa-lock"></i></button>
     </header>
 
     <main>

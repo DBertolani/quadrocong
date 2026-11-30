@@ -532,9 +532,9 @@ function parseS140MeetingBlock(block){
   const line=cleanEdge(lineRaw),upper=normOCR(line);
   let m;
   if((m=line.match(/^VIDEO\s*:\s*(.+)$/i)))d.video=cleanEdge(m[1]);
-  else if((m=line.match(/^CAMERA\s*:\s*(.+)$/i)))d.camera=cleanEdge(m[1]);
+  else if((m=line.match(/^C[ÂA]MERA\s*:\s*(.+)$/i)))d.camera=cleanEdge(m[1]);
   else if((m=line.match(/^INDICADOR\s+ENTRADA\s*:\s*(.+)$/i)))d.indicador_entrada=cleanEdge(m[1]);
-  else if((m=line.match(/^INDICADOR\s+AUDITORIO\s*:\s*(.+)$/i)))d.indicador_auditorio=cleanEdge(m[1]);
+  else if((m=line.match(/^INDICADOR\s+AUDIT[OÓ]RIO\s*:\s*(.+)$/i)))d.indicador_auditorio=cleanEdge(m[1]);
   if(upper.includes("tesourosdapalavradedeus")){secao="tesouros";continue;}
   if(upper.includes("facaseumelhornoministerio")){secao="ministerio";continue;}
   if(upper.includes("nossavidacrista")){secao="vida_crista";continue;}
@@ -578,7 +578,7 @@ function parseS140PdfPages(pages){
    const isDate=/\d{1,2}[/.]\d{1,2}[/.]\d{2,4}.*Presidente\s*:/i.test(line);
    if(isDate){flush();current=[...pending,line];pending=[];continue;}
    if(/^\s*(?:VIDEO|C[AÂ]MERA|INDICADOR\s+(?:ENTRADA|AUDIT[OÓ]RIO))\s*:/i.test(line)){
-    if(current)current.push(line);else pending.push(line);continue;
+    if(current&&current.some(x=>/^20:40/.test(x))){flush();pending.push(line);}else if(current)current.push(line);else pending.push(line);continue;
    }
    if(current)current.push(line);
   }

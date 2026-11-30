@@ -476,7 +476,7 @@ input,select,textarea{border-color:#d7e2e7;border-radius:11px}
 
 
 /* Grupos de campo, disponibilidade e gerador mensal — adição isolada à camada administrativa. */
-.field-time-row-advanced{display:grid;grid-template-columns:1fr 100px 95px minmax(130px,1fr) minmax(130px,1fr) 36px;gap:7px;align-items:center}
+.publisher-toolbar{grid-template-columns:minmax(0,1fr) 125px 150px}.field-time-row-advanced{display:grid;grid-template-columns:1fr 100px 95px minmax(130px,1fr) minmax(130px,1fr) 36px;gap:7px;align-items:center}
 .field-time-row-advanced select,.field-time-row-advanced input{width:100%;min-width:0}
 .publisher-availability-wrap{display:grid;gap:8px;padding:11px;border:1px solid var(--line);border-radius:10px;background:#f8fafb;font-size:.78rem}
 .field-groups-admin-list{display:grid;gap:8px;margin-top:10px}
@@ -508,6 +508,7 @@ input,select,textarea{border-color:#d7e2e7;border-radius:11px}
 .field-public-members{display:flex;flex-wrap:wrap;gap:6px}
 .field-public-members span{padding:5px 9px;border-radius:20px;background:#edf4f1;color:#315b48;font-size:.72rem}
 @media(max-width:600px){
+ .publisher-toolbar{grid-template-columns:1fr 1fr}.publisher-toolbar input{grid-column:1/-1}
  .field-time-row-advanced{grid-template-columns:minmax(0,1fr) 95px 1fr 36px}
  .field-time-row-advanced select[data-field-group],.field-time-row-advanced input[data-field-location]{grid-column:span 2}
  .holiday-edit{grid-template-columns:1fr 1fr}.holiday-edit input:last-child{grid-column:1/-1}

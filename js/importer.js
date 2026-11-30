@@ -495,14 +495,91 @@ function parsePdfTextRows(items){
  for(const line of lines.slice(headerIndex+1)){const cells={};bounds.forEach(b=>cells[b.key]="");for(const item of line.items){const x=item.x+item.w/2,b=bounds.find(v=>x>=v.min&&x<v.max);if(b)cells[b.key]+=(cells[b.key]?" ":"")+item.text;}const dateValue=cells.data_evento||Object.values(cells).find(v=>parseDateOCR(v)),date=parseDateOCR(dateValue);if(!date)continue;const raw={};Object.entries(cells).forEach(([k,v])=>{if(k!=="data_evento"&&v)raw[k==="hora_evento"?"hora":k]=v;});out.push({...normalize(raw),data_evento:date.iso});}
  return out;
 }
+
+function pdfLines(items){
+ const words=(items||[]).filter(x=>String(x.str||"").trim()).map(x=>({text:String(x.str).trim(),x:Number(x.transform?.[4]||0),y:Number(x.transform?.[5]||0)})).sort((a,b)=>b.y-a.y||a.x-b.x);
+ const lines=[];
+ for(const w of words){let line=lines.find(l=>Math.abs(l.y-w.y)<=2.8);if(!line){line={y:w.y,items:[]};lines.push(line);}line.items.push(w);}
+ return lines.sort((a,b)=>b.y-a.y).map(l=>l.items.sort((a,b)=>a.x-b.x).map(x=>x.text).join(" ").replace(/\s+/g," ").trim()).filter(Boolean);
+}
+function parseS140MeetingBlock(block){
+ const d={partes:[],video:"",camera:"",indicador_entrada:"",indicador_auditorio:""};
+ const secaoByTitle={tesouros:"tesouros",ministerio:"ministerio",vida_crista:"vida_crista"};
+ let secao="tesouros";
+ const dateLine=block.find(x=>/\d{1,2}[/.]\d{1,2}[/.]\d{2,4}.*Presidente\s*:/i.test(x));
+ if(!dateLine)return null;
+ const dm=dateLine.match(/(\d{1,2})[/.](\d{1,2})[/.](\d{2,4})\s*\|\s*(.*?)\s+Presidente\s*:\s*(.*)$/i);
+ if(!dm)return null;
+ const date=parseDateOCR(dm[1]+"/"+dm[2]+"/"+dm[3]);if(!date)return null;
+ const reading=cleanEdge(dm[4]),president=cleanEdge(dm[5]);
+ d.leitura_biblica=reading;d.presidente=president;
+ for(const lineRaw of block){
+  const line=cleanEdge(lineRaw),upper=normOCR(line);
+  let m;
+  if((m=line.match(/^VIDEO\s*:\s*(.+)$/i)))d.video=cleanEdge(m[1]);
+  else if((m=line.match(/^CAMERA\s*:\s*(.+)$/i)))d.camera=cleanEdge(m[1]);
+  else if((m=line.match(/^INDICADOR\s+ENTRADA\s*:\s*(.+)$/i)))d.indicador_entrada=cleanEdge(m[1]);
+  else if((m=line.match(/^INDICADOR\s+AUDITORIO\s*:\s*(.+)$/i)))d.indicador_auditorio=cleanEdge(m[1]);
+  if(upper.includes("tesourosdapalavradedeus")){secao="tesouros";continue;}
+  if(upper.includes("facaseumelhornoministerio")){secao="ministerio";continue;}
+  if(upper.includes("nossavidacrista")){secao="vida_crista";continue;}
+  if(!/^\d{1,2}:\d{2}/.test(line))continue;
+  const time=line.match(/^(\d{1,2}:\d{2})/);if(!time)continue;
+  const rest=line.slice(time[0].length).replace(/^\s*[●•·]\s*/,"").trim();
+  const song=rest.match(/^C[aâ]ntico\s+(.+?)(?:\s+Ora[cç][aã]o\s*:\s*(.+))?$/i);
+  if(song){
+   if(time[1]==="19:00"){d.cantico_inicial=cleanEdge(song[1]);if(song[2])d.oracao_inicial=cleanEdge(song[2]);}
+   else if(time[1]>="20:30"){d.cantico_final=cleanEdge(song[1]);if(song[2])d.oracao_final=cleanEdge(song[2]);}
+   else d.cantico_meio=cleanEdge(song[1]);
+   continue;
+  }
+  if(/Coment[aá]rios\s+Finais/i.test(rest)){const cm=rest.match(/\((\d+)\s*min/i);if(cm)d.comentarios_finais_duracao=cm[1];continue;}
+  if(/Coment[aá]rios\s+iniciais/i.test(rest)){const cm=rest.match(/\((\d+)\s*min/i);if(cm)d.comentarios_iniciais_duracao=cm[1];continue;}
+  const part=rest.match(/^(\d+)\.\s*(.*?)\s*\((\d+)\s*min\.?\)\s*(.*)$/i);
+  if(!part)continue;
+  const numero=Number(part[1]);if(numero<1||numero>8)continue;
+  let after=cleanEdge(part[4]),designado="";
+  const role=after.match(/(?:Estudante\s*\/\s*Ajudante|Estudante|Dirigente\s*\/\s*Leitor)\s*:\s*(.*)$/i);
+  if(role)designado=cleanEdge(role[1]);
+  else designado=cleanEdge(after.replace(/^(?:Estudante|Dirigente\/Leitor)\s*:?\s*/i,""));
+  const secaoFinal=numero<=3?"tesouros":numero<=6?"ministerio":"vida_crista";
+  d.partes.push({numero,secao:secaoFinal,titulo:cleanEdge(part[2]),duracao:Number(part[3]),designado});
+ }
+ d.partes.sort((a,b)=>a.numero-b.numero);
+ d.tesouros=d.partes.filter(x=>x.secao==="tesouros").map(x=>x.titulo).join(" · ");
+ d.ministerio=d.partes.filter(x=>x.secao==="ministerio").map(x=>x.titulo).join(" · ");
+ d.vida_crista=d.partes.filter(x=>x.secao==="vida_crista").map(x=>x.titulo).join(" · ");
+ const estudo=d.partes.find(x=>x.numero===8);
+ if(estudo){d.estudo_biblico_dirigente=estudo.designado;d.estudo_biblico_leitor="";d.estudo_dirigente=estudo.designado;d.estudo_leitor="";}
+ return {data_evento:date.iso,hora_evento:"19:00",titulo:"Reunião de Meio de Semana",detalhes:d,observacao:""};
+}
+function parseS140PdfPages(pages){
+ const output=[];
+ for(const page of pages){
+  const lines=pdfLines((page.__quadroItems||[]));
+  let pending=[],current=null;
+  const flush=()=>{if(current){const parsed=parseS140MeetingBlock(current);if(parsed)output.push(parsed);current=null;}};
+  for(const line of lines){
+   const isDate=/\d{1,2}[/.]\d{1,2}[/.]\d{2,4}.*Presidente\s*:/i.test(line);
+   if(isDate){flush();current=[...pending,line];pending=[];continue;}
+   if(/^\s*(?:VIDEO|C[AÂ]MERA|INDICADOR\s+(?:ENTRADA|AUDIT[OÓ]RIO))\s*:/i.test(line)){
+    if(current)current.push(line);else pending.push(line);continue;
+   }
+   if(current)current.push(line);
+  }
+  flush();
+ }
+ return output;
+}
+
 async function readPdf(file){
  const progress=$("#ocr-progress-wrap");let worker=null;$("#import-error").hidden=true;clearStatus();progress.hidden=false;$("#ocr-progress").value=0;
  try{
   statusBox("Abrindo PDF e extraindo o conteúdo...","info");const pdfjs=await loadPdfJs(),pdf=await pdfjs.getDocument({data:await file.arrayBuffer()}).promise;
   if(pdf.numPages>20)throw new Error("Este PDF possui "+pdf.numPages+" páginas. Para manter o processamento leve, importe até 20 páginas por vez.");
   const pages=[],allItems=[];
-  for(let n=1;n<=pdf.numPages;n++){const page=await pdf.getPage(n),content=await page.getTextContent();if(content.items?.length)allItems.push(...content.items);pages.push(page);$("#ocr-status").textContent="Analisando página "+n+" de "+pdf.numPages+"...";$("#ocr-progress").value=Math.round(n/pdf.numPages*35);}
-  let found=parsePdfTextRows(allItems);
+  for(let n=1;n<=pdf.numPages;n++){const page=await pdf.getPage(n),content=await page.getTextContent();page.__quadroItems=content.items||[];if(content.items?.length)allItems.push(...content.items);pages.push(page);$("#ocr-status").textContent="Analisando página "+n+" de "+pdf.numPages+"...";$("#ocr-progress").value=Math.round(n/pdf.numPages*35);}
+  let found=cat()==="reuniao_meio_semana"?parseS140PdfPages(pages):parsePdfTextRows(allItems);
   if(found.length){showRows(found);statusBox("PDF lido: "+found.length+" registro(s) encontrado(s). Revise os cards antes de publicar.","success");return;}
   statusBox("O PDF não contém texto selecionável. Iniciando OCR das páginas...","info");
   worker=await Tesseract.createWorker("por",1,{logger:m=>{if(m.status)$("#ocr-status").textContent=m.status;}});found=[];

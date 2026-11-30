@@ -53,11 +53,23 @@ function updateWeekNavigation(){
  $("#week-toggle").textContent=allWeeks?"Por semana":"Ver todas";nav.classList.toggle("all-weeks",allWeeks);
 }
 function seal(date,id){if(date===today())return '<span class="date-seal">HOJE</span>';const next=items.filter(x=>x.categoria===activeCategory&&x.data_evento>today()).sort((a,b)=>a.data_evento.localeCompare(b.data_evento))[0];if(next&&next.id===id)return '<span class="date-seal next">PRÓXIMO</span>';return "";}
+function renderS140Card(i){
+ const d=i.detalhes||{},date=new Intl.DateTimeFormat("pt-BR",{weekday:"long",day:"2-digit",month:"2-digit"}).format(localDate(i.data_evento));
+ const dateLabel=date.charAt(0).toLocaleUpperCase("pt-BR")+date.slice(1);
+ const tech=[["Vídeo",d.video],["Câmera",d.camera],["Indicador Entrada",d.indicador_entrada],["Indicador Auditório",d.indicador_auditorio]];
+ const techHtml=tech.map(([label,value])=>'<div class="s140-tech-item"><span>'+label+'</span><strong>'+esc(value||"—")+'</strong></div>').join("");
+ const sections=[["tesouros","TESOUROS DA PALAVRA DE DEUS"],["ministerio","FAÇA SEU MELHOR NO MINISTÉRIO"],["vida_crista","NOSSA VIDA CRISTÃ"]];
+ const partsHtml=sections.map(([key,label])=>{const parts=(d.partes||[]).filter(p=>p.secao===key);return parts.length?'<section class="s140-section s140-'+key+'"><h4>'+label+'</h4>'+parts.map(p=>'<div class="s140-part"><span class="s140-number">'+p.numero+'</span><span class="s140-part-title">'+esc(p.titulo)+'</span><span class="s140-duration">'+esc(p.duracao)+' min.</span><strong class="s140-assignee">'+esc(p.designado||"A definir")+'</strong></div>').join("")+'</section>':"";}).join("");
+ const songLine=[d.cantico_inicial?"Cântico inicial "+d.cantico_inicial:"",d.cantico_meio?"Cântico intermediário "+d.cantico_meio:"",d.cantico_final?"Cântico final "+d.cantico_final:""].filter(Boolean).join(" · ");
+ return '<article class="program-card card s140-card"><div class="s140-band"><div><strong>'+esc(dateLabel)+'</strong><span>Leitura da Bíblia: '+esc(d.leitura_biblica||"Não informada")+'</span></div><b>'+esc(i.hora_evento||"19:00")+'h</b></div><div class="s140-tech-grid">'+techHtml+'</div><div class="s140-opening"><div><span>Oração inicial</span><strong>'+esc(d.oracao_inicial||"—")+'</strong></div><div><span>Presidente</span><strong>'+esc(d.presidente||"—")+'</strong></div></div>'+partsHtml+'<div class="s140-closing"><div><span>Comentários finais</span><strong>'+esc(d.comentarios_finais_duracao||"3")+' min.</strong></div><div><span>Oração final</span><strong>'+esc(d.oracao_final||"—")+'</strong></div></div>'+(songLine?'<p class="s140-songs">'+esc(songLine)+'</p>':"")+'<div class="card-footer"><button class="share-button" type="button" data-share="'+esc(i.id)+'"><i class="fa-brands fa-whatsapp"></i> Compartilhar programação da semana</button></div></article>';
+}
 function renderCard(i){
- const d=i.detalhes||{},mechanical=i.categoria==="designacoes_mecanicas";
+ const d=i.detalhes||{};
+ if(i.categoria==="reuniao_meio_semana"&&Array.isArray(d.partes)&&d.partes.length)return renderS140Card(i);
+ const mechanical=i.categoria==="designacoes_mecanicas";
  let body="";
  if(mechanical){body='<div class="mechanical-grid">'+Object.entries(d).filter(([k,v])=>v&&k!=="tipo_campo").map(([k,v])=>{const f=FIELDS[i.categoria].find(x=>x[0]===k);return '<div class="mechanical-item"><i class="fa-solid '+(f?f[2]:"fa-circle-info")+'"></i><span><strong>'+esc(fieldLabel(i,k))+'</strong>'+esc(v)+'</span></div>';}).join("")+'</div>';}
- else {const rows=Object.entries(d).filter(([k,v])=>v&&k!=="tipo_campo").map(([k,v])=>{const f=FIELDS[i.categoria].find(x=>x[0]===k);return '<div class="detail-row"><i class="fa-solid '+(f?f[2]:"fa-circle-info")+'"></i><span><strong>'+esc(fieldLabel(i,k))+':</strong> '+esc(v)+'</span></div>';}).join("");body='<div class="detail-list">'+rows+(i.observacao?'<div class="detail-row"><i class="fa-solid fa-note-sticky"></i><span><strong>Observação:</strong> '+esc(i.observacao)+'</span></div>':"")+'</div>';}
+ else {const rows=Object.entries(d).filter(([k,v])=>v&&k!=="tipo_campo"&&k!=="partes"&&typeof v!=="object").map(([k,v])=>{const f=FIELDS[i.categoria].find(x=>x[0]===k);return '<div class="detail-row"><i class="fa-solid '+(f?f[2]:"fa-circle-info")+'"></i><span><strong>'+esc(fieldLabel(i,k))+':</strong> '+esc(v)+'</span></div>';}).join("");body='<div class="detail-list">'+rows+(i.observacao?'<div class="detail-row"><i class="fa-solid fa-note-sticky"></i><span><strong>Observação:</strong> '+esc(i.observacao)+'</span></div>':"")+'</div>';}
  const timeLabel=i.categoria==="campo"&&fieldType(i)==="carrinho"?"Horário / Turno":"";
  return '<article class="program-card card"><div class="program-date"><span class="date-main">'+esc(dateText(i.data_evento))+(i.hora_evento?" · "+(timeLabel?'<span class="time-context">'+timeLabel+': </span>':"")+esc(i.hora_evento):"")+'</span>'+seal(i.data_evento,i.id)+'</div>'+(i.titulo?'<h3>'+esc(i.titulo)+'</h3>':"")+body+'<div class="card-footer"><button class="share-button" type="button" data-share="'+esc(i.id)+'"><i class="fa-brands fa-whatsapp"></i> Compartilhar no WhatsApp</button></div></article>';
 }
@@ -110,7 +122,20 @@ async function openCongregation(code){
  localStorage.setItem("quadrocong_codigo",congregation.codigo_acesso);const publicUrl=new URL(location.href);publicUrl.searchParams.set("c",congregation.codigo_acesso);history.replaceState({},"",publicUrl);$("#congregation-name").textContent=congregation.nome;$("#congregation-location").textContent=congregation.cidade_uf||"";$("#public-screen").hidden=false;await loadItems();
  }catch(e){showEntry();notify(e.message||"Não foi possível carregar a programação.");}finally{loading(false);}
 }
-document.addEventListener("click",e=>{const b=e.target.closest("[data-share]");if(!b)return;const i=items.find(x=>x.id===b.dataset.share);if(i)window.open("https://wa.me/?text="+encodeURIComponent(congregation.nome+"\n"+cardText(i)),"_blank","noopener,noreferrer");});
+function shareText(i){
+ if(i.categoria!=="reuniao_meio_semana")return cardText(i);
+ const w=weekRange(0,localDate(i.data_evento));
+ const meetings=items.filter(x=>x.categoria==="reuniao_meio_semana"&&x.data_evento>=w.start&&x.data_evento<=w.end).sort((a,b)=>a.data_evento.localeCompare(b.data_evento));
+ return meetings.map(formatMeetingShare).join("\n\n");
+}
+function formatMeetingShare(i){
+ const d=i.detalhes||{},out=[dateText(i.data_evento)+" — "+(d.leitura_biblica||"Leitura bíblica não informada"),"Horário: "+(i.hora_evento||"19:00")+" | Presidente: "+(d.presidente||"—"),"Vídeo: "+(d.video||"—")+" | Câmera: "+(d.camera||"—"),"Indicador Entrada: "+(d.indicador_entrada||"—")+" | Auditório: "+(d.indicador_auditorio||"—"),"Oração inicial: "+(d.oracao_inicial||"—")+" | Cântico: "+(d.cantico_inicial||"—")];
+ const labels={tesouros:"TESOUROS DA PALAVRA DE DEUS",ministerio:"FAÇA SEU MELHOR NO MINISTÉRIO",vida_crista:"NOSSA VIDA CRISTÃ"};
+ ["tesouros","ministerio","vida_crista"].forEach(sec=>{const parts=(d.partes||[]).filter(p=>p.secao===sec);if(parts.length){out.push("",labels[sec]);parts.forEach(p=>out.push(p.numero+". "+p.titulo+" ("+p.duracao+" min.) — "+(p.designado||"—")));}});
+ out.push("Comentários finais: "+(d.comentarios_finais_duracao||"3")+" min.","Cântico final: "+(d.cantico_final||"—")+" | Oração final: "+(d.oracao_final||"—"));
+ return out.join("\n");
+}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-share]");if(!b)return;const i=items.find(x=>x.id===b.dataset.share);if(i)window.open("https://wa.me/?text="+encodeURIComponent(congregation.nome+"\n"+shareText(i)),"_blank","noopener,noreferrer");});
 $("#search-input").addEventListener("input",()=>{renderTabs();render();});
 $("#week-prev").addEventListener("click",()=>{weekOffset--;renderTabs();render();});
 $("#week-next").addEventListener("click",()=>{weekOffset++;renderTabs();render();});

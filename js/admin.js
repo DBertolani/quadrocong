@@ -1,4 +1,4 @@
-import "./app.js?v=pdf-date-validation-20261130";
+import "./app.js?v=ux-mobile-icons-20261130";
 const $=s=>document.querySelector(s), app=()=>window.QuadroCong;
 let adminPin="",adminCode="",importerReady=false;
 const esc=v=>app().escapeHtml(v);
@@ -46,7 +46,7 @@ async function login(e){
  e.preventDefault();clear("#login-error");adminCode=$("#admin-code").value.trim().toLowerCase();adminPin=$("#admin-pin").value;
  try{const r=await rpc("quadrocong_autenticar_admin",{p_codigo:adminCode,p_pin:adminPin});const a=Array.isArray(r)?r[0]:r;if(!a?.autenticado)throw new Error("Código ou PIN inválido.");
  $("#admin-login-form").hidden=true;$("#admin-panel").hidden=false;$("#admin-congregation-name").textContent=a.nome;app().congregation.abas_ativas=a.abas_ativas||{};renderTabs();
- $("#admin-category").innerHTML=Object.keys(app().categories).map(k=>'<option value="'+k+'">'+esc(app().categories[k])+'</option>').join("");await app().reload();renderItems();if(!importerReady){const mod=await import("./importer.js?v=pdf-date-validation-20261130");mod.initImporter({rpc,getCredentials:()=>({codigo:adminCode,pin:adminPin}),getCategory:category,app});importerReady=true;}
+ $("#admin-category").innerHTML=Object.keys(app().categories).map(k=>'<option value="'+k+'">'+esc(app().categories[k])+'</option>').join("");await app().reload();renderItems();if(!importerReady){const mod=await import("./importer.js?v=ux-mobile-icons-20261130");mod.initImporter({rpc,getCredentials:()=>({codigo:adminCode,pin:adminPin}),getCategory:category,app});importerReady=true;}
  }catch(e){error("#login-error",e.message||"Falha ao autenticar.");}
 }
 async function saveTabs(){
@@ -85,8 +85,5 @@ $("#admin-items").addEventListener("click",async e=>{
  if(edit){const item=app().items.find(x=>x.id===edit.dataset.edit);$("#admin-category").value=item.categoria;buildForm(item);}
  if(del&&confirm("Excluir este item da programação?")){try{await rpc("quadrocong_excluir_item",{p_codigo:adminCode,p_pin:adminPin,p_item_id:del.dataset.delete});await app().reload();renderItems();app().notify("Item excluído.");}catch(err){app().notify(err.message||"Falha ao excluir.");}}
 });
-$("#duplicate-week").addEventListener("click",async()=>{
- if(!confirm("Duplicar os itens da última semana cadastrada, avançando as datas em 7 dias?"))return;
- try{const n=await rpc("quadrocong_duplicar_semana",{p_codigo:adminCode,p_pin:adminPin,p_categoria:category()});await app().reload();renderItems();app().notify(n+" item(ns) duplicado(s).");}catch(e){app().notify(e.message||"Não foi possível duplicar a semana.");}
-});
+
 $("#admin-logout").addEventListener("click",()=>{adminPin="";adminCode="";$("#admin-panel").hidden=true;$("#admin-login-form").hidden=false;$("#admin-login-form").reset();$("#admin-dialog").close();});

@@ -63,7 +63,7 @@ function renderTabs(){
   {id:"pregacao",label:"PREGAÇÃO",categories:(enabled.campo===true||enabled.testemunho_publico===true)?["campo"]:[],sub:[["campo","Considerações de Campo"],["carrinho","Testemunho Público"]]},
   {id:"fim",label:"FIM DE SEMANA",categories:["fim_de_semana","designacoes_mecanicas"],sub:[["fim_de_semana","Discursos"],["designacoes_mecanicas","Partes Mecânicas"]]},
   {id:"geral",label:"GERAL",categories:["escalas"]}
- ].map(g=>({...g,categories:g.categories.filter(k=>enabled[k]===true)})).filter(g=>g.categories.length);
+ ].map(g=>({...g,categories:g.id==="pregacao"?g.categories:g.categories.filter(k=>enabled[k]===true)})).filter(g=>g.categories.length);
  if(!groups.some(g=>g.id===activeGroup))activeGroup=groups[0]?.id||null;
  const current=groups.find(g=>g.id===activeGroup);
  if(current){

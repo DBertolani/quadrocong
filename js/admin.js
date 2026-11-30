@@ -165,7 +165,7 @@ $("#toggle-field-generator").addEventListener("click",()=>{const panel=$("#field
 $("#close-field-generator").addEventListener("click",()=>$("#field-generator").hidden=true);
 $("#field-generator-month").addEventListener("change",()=>{const [y,m]=$("#field-generator-month").value.split("-").map(Number);if(y&&m){renderHolidayAlerts(y,m);renderSpecialWeekOptions(y,m);}});
 $("#build-field-preview").addEventListener("click",buildFieldGeneration);
-$("#field-generator-preview").addEventListener("input",e=>{const row=e.target.closest("[data-gen-row]");if(row&&e.target.dataset.genProp)fieldGeneration[Number(row.dataset.genRow)][e.target.dataset.genProp]=e.target.value;});
+$("#field-generator-preview").addEventListener("input",e=>{const row=e.target.closest("[data-gen-row]");if(row&&e.target.dataset.genProp){const r=fieldGeneration[Number(row.dataset.genRow)];if(e.target.dataset.genProp==="locais_texto"){r.locais_saida=e.target.value.split(/\r?\n|;/).map(x=>x.trim()).filter(Boolean);r.local_saida=r.locais_saida[0]||"";}else r[e.target.dataset.genProp]=e.target.value;}});
 $("#field-generator-preview").addEventListener("click",e=>{const b=e.target.closest("[data-gen-remove]");if(b){fieldGeneration.splice(Number(b.dataset.genRemove),1);renderFieldGenerationPreview();}});
 $("#save-field-generation").addEventListener("click",saveFieldGeneration);
 window.QuadroCongAdmin={isAuthenticated,showSection,getCredentials:()=>({codigo:adminCode,pin:adminPin})};

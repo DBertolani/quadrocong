@@ -514,6 +514,9 @@ async function readPdf(file){
 function buildExtraImportOptions(){
  const tabs=$(".import-tabs");if(!tabs||$("#pdf-import-tab"))return;
  tabs.insertAdjacentHTML("beforeend",'<button type="button" class="import-tab" data-import-tab="pdf" id="pdf-import-tab">Arquivo PDF</button><button type="button" class="import-tab" data-import-tab="google" id="google-import-tab">Google Sheets</button>');
+ const status=$("#importerStatusBox"),progress=$("#ocr-progress-wrap");
+ if(status)tabs.insertAdjacentElement("afterend",status);
+ if(progress)status?.insertAdjacentElement("afterend",progress);
  $("#import-image-panel").insertAdjacentHTML("afterend",'<section id="import-pdf-panel" class="import-panel" hidden><p class="muted">Importe PDFs com texto ou documentos digitalizados. PDFs digitalizados serão processados pelo OCR já utilizado nas imagens.</p><label class="file-button">Selecionar PDF<input id="pdf-file" type="file" accept="application/pdf,.pdf"></label></section><section id="import-google-panel" class="import-panel" hidden><p class="muted">Cole o link de uma planilha do Google. Planilhas públicas são importadas diretamente; se o acesso exigir login, o sistema identificará a restrição e explicará a autorização necessária.</p><label for="google-sheet-url">Link da planilha Google</label><input id="google-sheet-url" type="url" placeholder="https://docs.google.com/spreadsheets/d/..." autocomplete="url"><button id="import-google-sheet" class="secondary-button" type="button">Ler Google Sheets</button><p id="google-sheet-help" class="muted" role="status"></p></section>');
 }
 async function readGoogleSheet(url){
@@ -528,7 +531,7 @@ async function readGoogleSheet(url){
   const wb=XLSX.read(text,{type:"string"}),raw=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:""});
   if(!raw.length)throw new Error("Não foram encontrados registros na primeira aba. Confira se o gid corresponde à aba desejada.");
   showRows(raw.map(normalize));help.textContent="Importação carregada. Revise os registros antes de publicar.";
- }catch(e){const msg=e.message||"Não foi possível acessar a planilha.";help.textContent=msg;if(/privada|login|OAuth|autoriz/i.test(msg))statusBox(msg+" A leitura privada depende de configuração OAuth do Google; nenhuma senha será solicitada ou armazenada.","warning");else fail(msg);}
+ }catch(e){const msg=e.message||"Não foi possível acessar a planilha.";help.textContent=msg;if(/privada|login|OAuth|autoriz/i.test(msg))statusBox(msg+" A leitura privada depende de configuração OAuth do Google; nenhuma senha será solicitada ou armazenada.","warning");else statusBox(msg,"error");}
 }
 
 function initImporter(options){

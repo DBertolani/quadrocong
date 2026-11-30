@@ -181,26 +181,6 @@ function renderMeetingPart(part,index){
  const name=firstMeetingValue(part.nome,part.designado,part.titular,part.estudante,part.orador,part.dirigente,part.irmao,part.responsavel),helper=firstMeetingValue(part.ajudante);
  return '<div class="s140-part"><span class="s140-number">'+esc(number)+'</span><span class="s140-part-title" title="'+esc(title)+'">'+esc(title||"Parte")+'</span><span class="s140-part-meta">'+(time?'<span class="s140-duration">'+esc(time)+'</span>':"")+(name?'<strong class="s140-assignee">'+esc(name)+'</strong>':"")+(helper?'<span class="s140-assignee-extra"> / '+esc(helper)+'</span>':"")+'</span></div>';
 }
-function normalizeMeetingItem(item){
- const d={...(item.detalhes||{})},ind=d.indicadores&&typeof d.indicadores==="object"?d.indicadores:{};
- d.presidente=firstMeetingValue(d.presidente);
- d.oracao_inicial=firstMeetingValue(d.oracao_inicial,d.oracao);
- d.oracao_final=firstMeetingValue(d.oracao_final,d.oracaoFinal);
- d.leitura_biblica=firstMeetingValue(d.leitura_biblica,d.leituraBiblia);
- d.video=firstMeetingValue(d.video);
- d.camera=firstMeetingValue(d.camera);
- d.indicador_entrada=firstMeetingValue(d.indicador_entrada,ind.entrada);
- d.indicador_auditorio=firstMeetingValue(d.indicador_auditorio,ind.auditorio);
- d.tesouros=meetingParts(d.tesouros);
- d.ministerio=meetingParts(d.ministerio,d.faca_melhor);
- d.vida_crista=meetingParts(d.vida_crista,d.vidaCrista);
- d.oracao_final=firstMeetingValue(d.oracao_final,d.oracaoFinal);
- const duration=firstMeetingValue(d.comentarios_finais_duracao,d.comentarios_finais,"3").replace(/\s*min(?:utos?)?\.?$/i,"").trim();
- d.comentarios_finais_duracao=duration||"3";
- const songs=firstMeetingValue(d.canticos);
- d.canticos=songs;
- return {...item,detalhes:d};
-}
 function meetingCompleteness(item){
  const d=item.detalhes||{};
  const keys=["presidente","oracao_inicial","oracao_final","leitura_biblica","video","camera","indicador_entrada","indicador_auditorio","tesouros","ministerio","vida_crista","canticos"];

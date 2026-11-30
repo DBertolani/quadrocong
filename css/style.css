@@ -600,3 +600,5 @@ button:disabled{opacity:.65;cursor:wait}
 .extractor-progress{height:100%;width:0;border-radius:20px;background:#16804a;transition:width .18s ease}
 .extractor-progress-wrap small{font-size:.7rem;color:#58717c;font-weight:700}
 @media(max-width:560px){.publisher-actions-toolbar{display:grid;grid-template-columns:1fr 1fr}.publisher-actions-toolbar>button{width:100%;min-height:39px;font-size:.72rem}.publisher-actions-toolbar>#extract-publishers{grid-column:1/-1}.publisher-extractor{padding:10px}.extractor-person-fields{grid-template-columns:1fr 1fr}.extractor-person-fields label:first-child{grid-column:1/-1}.month-picker-row{grid-template-columns:34px minmax(0,1fr) 34px}}
+
+.extractor-person-fields [hidden]{display:none!important}

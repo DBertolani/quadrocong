@@ -4,10 +4,17 @@ const FIELDS={
  campo:[["dirigente","Dirigente","fa-user"],["local_saida","Local de saída","fa-location-dot"],["territorio","Território","fa-map"],["publicadores_dupla","Publicadores / Dupla","fa-people-group"],["ponto_carrinho","Ponto / Local do Carrinho","fa-location-dot"],["observacao","Observação","fa-note-sticky"]],
  reuniao_meio_semana:[["presidente","Presidente","fa-user-tie"],["tesouros","Tesouros","fa-gem"],["ministerio","Ministério","fa-book-open"],["vida_crista","Vida Cristã","fa-heart"],["estudo_dirigente","Estudo bíblico — Dirigente","fa-user"],["estudo_leitor","Estudo bíblico — Leitor","fa-book"]],
  fim_de_semana:[["presidente","Presidente","fa-user-tie"],["orador","Orador que vem","fa-microphone"],["congregacao_orador","Congregação do orador","fa-people-group"],["tema_numero","Nº do tema","fa-hashtag"],["tema","Tema do discurso","fa-comment"],["orador_sai","Orador que vai","fa-microphone-lines"],["congregacao_destino","Congregação de destino","fa-people-group"],["tema_sai_numero","Nº do tema de destino","fa-hashtag"],["tema_sai","Tema de destino","fa-comment-dots"],["evento_especial","Evento especial","fa-calendar-star"],["sentinela_dirigente","A Sentinela — Dirigente","fa-user"],["sentinela_leitor","A Sentinela — Leitor","fa-book-open"]],
- designacoes_mecanicas:[["presidencia","Presidência","fa-user-tie"],["suporte_video","Suporte de Vídeo / JW Library","fa-video"],["indicador_auditorio","Indicador — Auditório","fa-door-open"],["indicador_entrada","Indicador — Entrada","fa-right-to-bracket"],["camera","Câmera","fa-camera"],["extras","Extras (Microfone / Som)","fa-volume-high"]],
+ designacoes_mecanicas:[["presidencia","Presidência","fa-user-tie"],["suporte_video","Suporte de Vídeo / JW Library","fa-video"],["indicador_auditorio","Indicador — Auditório","fa-chair"],["indicador_entrada","Indicador — Entrada","fa-door-open"],["camera","Câmera","fa-camera"],["extras","Extras (Microfone / Som)","fa-volume-high"]],
  escalas:[["periodo","Período","fa-clock"],["equipe","Equipe / Grupo","fa-people-group"],["tarefa","Tarefa","fa-list-check"],["observacao","Observação","fa-note-sticky"]]
 };
 const $=(s,root=document)=>root.querySelector(s);
+function mechanicalIcon(key,fallback="fa-circle-info"){
+ const aliases={video:"fa-video",suporte_video:"fa-video",camera:"fa-camera",indicador_entrada:"fa-door-open",entrada:"fa-door-open",indicador_auditorio:"auditorium",auditorio:"auditorium"};
+ const name=aliases[key]||fallback;
+ if(name==="auditorium")return '<svg class="mechanical-seat-icon" xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.8 4.2v7.1h7.1V4.2M2.8 11.3v3h7.1v-3M3.8 14.3v5M8.9 14.3v5M14.1 4.2v7.1h7.1V4.2M14.1 11.3v3h7.1v-3M15.1 14.3v5M20.2 14.3v5"/></svg>';
+ return '<i class="fa-solid '+name+'" aria-hidden="true"></i>';
+}
+
 const supabase=window.supabase?.createClient&&SUPABASE_URL.startsWith("https://")&&SUPABASE_ANON_KEY.startsWith("ey")?window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY):null;
 let congregation=null,items=[],activeCategory=null,activeGroup=null,activeSubcategory=null,activeDirectionFilter="vem",periodOffset=0,periodMode="week";
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
@@ -214,10 +221,10 @@ function dedupeMeetingItems(list){
 function renderS140Card(i){
  const d=i.detalhes||{},date=new Intl.DateTimeFormat("pt-BR",{weekday:"long",day:"2-digit",month:"2-digit"}).format(localDate(i.data_evento));
  const dateLabel=date.charAt(0).toLocaleUpperCase("pt-BR")+date.slice(1),icon=n=>'<i class="fa-solid '+n+'" aria-hidden="true"></i>';
- const techLeft=[["Vídeo",d.video,"fa-video"],["Câmera",d.camera,"fa-camera"]];
- const indicators=[["Entrada",d.indicador_entrada,"fa-right-to-bracket"],["Auditório",d.indicador_auditorio,"fa-chair"]];
+ const techLeft=[["Vídeo",d.video,"video"],["Câmera",d.camera,"camera"]];
+ const indicators=[["Entrada",d.indicador_entrada,"indicador_entrada"],["Auditório",d.indicador_auditorio,"indicador_auditorio"]];
  const techContent=techLeft.some(x=>x[1])||indicators.some(x=>x[1]);
- const tech=techContent?'<div class="s140-tech-layout"><div class="s140-tech-left">'+techLeft.filter(x=>x[1]).map(([l,v,ic])=>'<span class="s140-tech-chip">'+icon(ic)+' <span>'+l+':</span> <strong>'+esc(v)+'</strong></span>').join("")+'</div><div class="s140-tech-right">'+(indicators.some(x=>x[1])?'<span class="s140-tech-heading">INDICADORES:</span>':'')+indicators.filter(x=>x[1]).map(([l,v,ic])=>'<span class="s140-tech-chip">'+icon(ic)+' <span>'+l+':</span> <strong>'+esc(v)+'</strong></span>').join("")+'</div></div>':"";
+ const tech=techContent?'<div class="s140-tech-layout"><div class="s140-tech-left">'+techLeft.filter(x=>x[1]).map(([l,v,ic])=>'<span class="s140-tech-chip">'+mechanicalIcon(ic)+' <span>'+l+':</span> <strong>'+esc(v)+'</strong></span>').join("")+'</div><div class="s140-tech-right">'+(indicators.some(x=>x[1])?'<span class="s140-tech-heading">INDICADORES:</span>':'')+indicators.filter(x=>x[1]).map(([l,v,ic])=>'<span class="s140-tech-chip">'+mechanicalIcon(ic)+' <span>'+l+':</span> <strong>'+esc(v)+'</strong></span>').join("")+'</div></div>':"";
  const sections=[["tesouros","fa-gem","TESOUROS DA PALAVRA DE DEUS"],["ministerio","fa-wheat-awn","FAÇA SEU MELHOR NO MINISTÉRIO"],["vida_crista","sheep","NOSSA VIDA CRISTÃ"]];
  const assignee=v=>{const a=String(v||"A definir").split("/").map(x=>x.trim()).filter(Boolean);return a.length>1?'<strong class="s140-assignee">'+esc(a[0])+'</strong><span class="s140-assignee-extra"> / '+esc(a.slice(1).join(" / "))+'</span>':'<strong class="s140-assignee">'+esc(a[0]||"A definir")+'</strong>';};
  const parts=sections.map(([key,ic,label])=>{
@@ -282,7 +289,7 @@ function renderCard(i){
  if(i.categoria==="fim_de_semana")return renderWeekendSpeechCard(i);
  const mechanical=i.categoria==="designacoes_mecanicas";
  let body="";
- if(mechanical){body='<div class="mechanical-grid">'+Object.entries(d).filter(([k,v])=>v&&k!=="tipo_campo").map(([k,v])=>{const f=FIELDS[i.categoria].find(x=>x[0]===k);return '<div class="mechanical-item"><i class="fa-solid '+(f?f[2]:"fa-circle-info")+'"></i><span><strong>'+esc(fieldLabel(i,k))+'</strong>'+esc(v)+'</span></div>';}).join("")+'</div>';}
+ if(mechanical){body='<div class="mechanical-grid">'+Object.entries(d).filter(([k,v])=>v&&k!=="tipo_campo").map(([k,v])=>{const f=FIELDS[i.categoria].find(x=>x[0]===k);return '<div class="mechanical-item">'+mechanicalIcon(k,f?f[2]:"fa-circle-info")+'<span><strong>'+esc(fieldLabel(i,k))+'</strong>'+esc(v)+'</span></div>';}).join("")+'</div>';}
  else {const rows=Object.entries(d).filter(([k,v])=>v&&k!=="tipo_campo"&&k!=="partes"&&typeof v!=="object").map(([k,v])=>{const f=FIELDS[i.categoria].find(x=>x[0]===k);return '<div class="detail-row"><i class="fa-solid '+(f?f[2]:"fa-circle-info")+'"></i><span><strong>'+esc(fieldLabel(i,k))+':</strong> '+esc(v)+'</span></div>';}).join("");body='<div class="detail-list">'+rows+(i.observacao?'<div class="detail-row"><i class="fa-solid fa-note-sticky"></i><span><strong>Observação:</strong> '+esc(i.observacao)+'</span></div>':"")+'</div>';}
  const timeLabel=i.categoria==="campo"&&fieldType(i)==="carrinho"?"Horário / Turno":"";
  return '<article class="program-card card'+cardPastClass(i.data_evento)+'"><div class="program-date"><span class="date-main">'+esc(dateText(i.data_evento))+(i.hora_evento?" · "+(timeLabel?'<span class="time-context">'+timeLabel+': </span>':"")+esc(i.hora_evento):"")+'</span>'+seal(i.data_evento,i.id)+'</div>'+(i.titulo?'<h3>'+esc(i.titulo)+'</h3>':"")+body+'<div class="card-footer"><button class="share-button" type="button" data-share="'+esc(i.id)+'"><i class="fa-brands fa-whatsapp"></i> Compartilhar no WhatsApp</button></div></article>';

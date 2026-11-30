@@ -5,7 +5,7 @@ const esc=v=>deps.app().escapeHtml(v),cat=()=>$("#import-category").value||deps.
 const fields={
  campo:[["tipo_campo","Tipo de campo"],["dirigente","Dirigente"],["local_saida","Local de saída"],["observacao","Observação"]],
  reuniao_meio_semana:[["presidente","Presidente"],["tesouros","Tesouros"],["ministerio","Ministério"],["vida_crista","Vida Cristã"],["estudo_dirigente","Estudo bíblico — Dirigente"],["estudo_leitor","Estudo bíblico — Leitor"],["observacao","Observação"]],
- fim_de_semana:[["presidente","Presidente"],["orador","Orador"],["congregacao_orador","Congregação do orador"],["tema","Tema"],["sentinela_dirigente","A Sentinela — Dirigente"],["sentinela_leitor","A Sentinela — Leitor"],["observacao","Observação"]],
+ fim_de_semana:[["presidente","Presidente"],["orador","Orador que vem"],["congregacao_orador","Congregação do orador"],["tema_numero","Nº do tema"],["tema","Tema do discurso"],["orador_sai","Orador que vai"],["congregacao_destino","Congregação de destino"],["tema_sai_numero","Nº do tema de destino"],["tema_sai","Tema de destino"],["evento_especial","Evento especial"],["sentinela_dirigente","A Sentinela — Dirigente"],["sentinela_leitor","A Sentinela — Leitor"],["observacao","Observação"]],
  designacoes_mecanicas:[["presidencia","Presidência"],["suporte_video","Suporte de Vídeo / JW Library"],["indicador_auditorio","Indicador Auditório"],["indicador_entrada","Indicador Entrada"],["camera","Câmera"],["extras","Microfone / Som"],["observacao","Observação"]],
  escalas:[["periodo","Período"],["equipe","Equipe / Grupo"],["tarefa","Tarefa"],["observacao","Observação"]]
 };
@@ -66,6 +66,22 @@ function statusBox(message,kind="info",raw=null){
 function clearStatus(){const box=$("#importerStatusBox");if(box){box.hidden=true;box.style.display="none";box.replaceChildren();}}
 function template(){const headers=cols(),o={};headers.forEach(([k])=>o[k]=k==="data_evento"?"2026-12-01":"Exemplo "+k);const ws=XLSX.utils.json_to_sheet([o],{header:headers.map(x=>x[0])});ws["!cols"]=headers.map(x=>({wch:Math.max(16,x[1].length+3)}));const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,cat());XLSX.writeFile(wb,"QuadroCong-modelo-"+cat()+".xlsx");}
 async function readSheet(file){try{const wb=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:true});wb.__quadroFileName=file.name||"";prepareWorkbook(wb,null,"Arquivo");}catch(e){fail(e.message||"Erro ao ler planilha.");}};
+const headerAliases={
+ data_evento:["data","datas","date"],hora_evento:["hora","horario"],titulo:["titulo","atividade","evento"],
+ dirigente:["dirigente"],local_saida:["local","localdesaida","territorio","territ"],
+ presidente:["presidente"],tesouros:["tesouros"],ministerio:["ministerio"],vida_crista:["vidacrista"],
+ estudo_dirigente:["dirigenteestudobiblico","estudodirigente"],estudo_leitor:["leitor","estudoleitor"],
+ orador:["orador","oradorquevem"],congregacao_orador:["congregacao","congregacaodoorador"],
+ tema_numero:["numerodotema","numerotema","temanumero","ntema","numero"],tema:["tema","titulodotema"],
+ orador_sai:["oradorquevai"],congregacao_destino:["congregacaodestino"],
+ tema_sai_numero:["numerodotemadestino","temasaidenumero","numerotemavai"],
+ tema_sai:["temadestino","titulodestino","titulodotemadestino"],evento_especial:["stream","congresso","visita"],
+ sentinela_dirigente:["sentinela","dirigentesentinela"],sentinela_leitor:["leitordasentinela"],
+ presidencia:["presidencia","presid"],suporte_video:["suportedevideo","video","jwlibrary"],
+ indicador_auditorio:["indicadorauditorio","auditorio"],indicador_entrada:["indicadorentrada","entrada"],
+ camera:["camera"],extras:["microfone","som"],tipo_campo:["tipodecampo","tipoarranjo","tipo"],
+ periodo:["periodo"],equipe:["equipe","grupo"],tarefa:["tarefa"],observacao:["observacao"]
+};
 const cleanEdge=s=>String(s||"").replace(/^[\s|_.:;,-]+|[\s|_.:;,-]+$/g,"").replace(/\s{2,}/g," ").trim();
 const normOCR=s=>String(s||"").toLocaleLowerCase("pt-BR").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]/g,"");
 function parseDateOCR(s){

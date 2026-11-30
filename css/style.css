@@ -462,3 +462,8 @@ input,select,textarea{border-color:#d7e2e7;border-radius:11px}
 .s140-assignee{color:#1d4ed8!important;font-weight:600!important}.s140-assignee-extra{color:#64748b!important;font-weight:500!important}
 .s140-comments{display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:.75rem;width:100%;min-height:26px}.s140-comments>span{margin:0}.s140-comments>strong{margin-left:auto;flex:0 0 auto}
 @media(max-width:640px){.topbar{height:48px;min-height:48px}.settings-toggle{width:34px;height:34px}.settings-popover{top:calc(100% + 7px)}.congregation-heading{margin:3px 0 7px;align-items:flex-start}.congregation-title-group{width:100%}.congregation-heading h1{font-size:1.2rem;font-weight:700;line-height:1.15;letter-spacing:-.35px}.congregation-subline{margin-top:3px;gap:7px;min-height:20px}.congregation-subline .muted{font-size:.67rem;line-height:1.15}.congregation-subline .live-indicator{font-size:.55rem;padding:4px 7px}.s140-band{align-items:center}.s140-band>div{display:block;min-width:0}.s140-band strong{display:block;white-space:nowrap}.s140-band>b{white-space:nowrap}.s140-comments{display:flex;flex-direction:row;justify-content:space-between;align-items:center}}
+
+/* Especificidade acima de .s140-closing>div para manter os comentários em uma linha. */
+.s140-closing>.s140-comments{display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:.75rem;width:100%}
+.s140-closing>.s140-comments>span{flex:1 1 auto}
+.s140-closing>.s140-comments>strong{flex:0 0 auto;margin-left:auto}

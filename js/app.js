@@ -16,7 +16,7 @@ function mechanicalIcon(key,fallback="fa-circle-info"){
 }
 
 const supabase=window.supabase?.createClient&&SUPABASE_URL.startsWith("https://")&&SUPABASE_ANON_KEY.startsWith("ey")?window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY):null;
-let congregation=null,items=[],congregationConfig={mwb_dia:3,mwb_hora:"19:00",fds_dia:6,fds_hora:"18:00",campo_horarios:[{dia:6,hora:"09:00"},{dia:0,hora:"09:00"}]},publicadores=[],activeCategory=null,activeGroup=null,activeSubcategory=null,activeDirectionFilter="vem",periodOffset=0,periodMode="week";
+let congregation=null,items=[],congregationConfig={mwb_dia:3,mwb_hora:"19:00",fds_dia:6,fds_hora:"18:00",campo_horarios:[{dia:6,hora:"09:00"},{dia:0,hora:"09:00"}]},publicadores=[],fieldGroups=[],activeCategory=null,activeGroup=null,activeSubcategory=null,activeDirectionFilter="vem",periodOffset=0,periodMode="week";
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function normalizeISODate(value){
  const raw=String(value??"").trim();
@@ -299,6 +299,11 @@ function render(){
   (activeGroup!=="pregacao"||fieldSubcategory(i)===activeSubcategory)&&
   (activeGroup!=="fim"||activeCategory!=="fim_de_semana"||speechMatchesDirection(i))&&
   cardText(i).toLocaleLowerCase("pt-BR").includes(q));
+ if(activeGroup==="pregacao"&&activeSubcategory==="grupos_campo"){
+  const groups=fieldGroups.filter(g=>(g.nome+" "+g.dirigente+" "+g.ajudante+" "+g.local_saida+" "+(g.membros||[]).map(m=>m.nome).join(" ")).toLocaleLowerCase("pt-BR").includes(q));
+  $("#program-list").innerHTML=groups.length?'<div class="field-groups-public">'+groups.map(g=>'<article class="field-public-card card"><div class="field-public-heading"><h2>'+esc(g.nome)+'</h2><span class="field-member-count">'+(g.membros||[]).length+' integrantes</span></div><div class="field-public-meta">'+(g.dirigente?'<p><strong>Dirigente:</strong> '+esc(g.dirigente)+'</p>':"")+(g.ajudante?'<p><strong>Ajudante:</strong> '+esc(g.ajudante)+'</p>':"")+(g.local_saida?'<p><strong>Local de saída:</strong> '+esc(g.local_saida)+'</p>':"")+(g.observacao?'<p>'+esc(g.observacao)+'</p>':"")+'</div><div class="field-public-members">'+(g.membros||[]).map(m=>'<span>'+esc(m.nome)+'</span>').join("")+'</div></article>').join("")+'</div>':'<p class="muted">Nenhum grupo de campo cadastrado.</p>';
+  $("#empty-state").hidden=groups.length>0;updateWeekNavigation();return;
+ }
  if(activeCategory!=="campo"){$("#program-list").innerHTML='<div class="program-grid">'+shown.map(renderCard).join("")+'</div>';}
  else {
   const regular=shown.filter(i=>fieldSubcategory(i)==="campo"),witness=shown.filter(i=>fieldSubcategory(i)==="testemunho_publico"),both=regular.length>0&&witness.length>0;
@@ -311,14 +316,14 @@ function renderTabs(){
  const enabled=congregation.abas_ativas||{};
  const groups=[
   {id:"mwb",label:"MWB",categories:["reuniao_meio_semana"]},
-  {id:"pregacao",label:"PREGAÇÃO",categories:(enabled.campo===true||enabled.testemunho_publico===true)?["campo"]:[],sub:[["campo","Considerações de Campo"],["testemunho_publico","Testemunho Público"]]},
+  {id:"pregacao",label:"PREGAÇÃO",categories:(enabled.campo===true||enabled.testemunho_publico===true)?["campo"]:[],sub:[["campo","Considerações de Campo"],["testemunho_publico","Testemunho Público"],["grupos_campo","Grupos de Campo"]]},
   {id:"fim",label:"FIM DE SEMANA",categories:["fim_de_semana","designacoes_mecanicas"],sub:[["fim_de_semana","Discursos"],["designacoes_mecanicas","Partes Mecânicas"]]},
   {id:"geral",label:"GERAL",categories:["escalas"]}
  ].map(g=>({...g,categories:g.id==="pregacao"?g.categories:g.categories.filter(k=>enabled[k]===true)})).filter(g=>g.categories.length);
  if(!groups.some(g=>g.id===activeGroup))activeGroup=groups[0]?.id||null;
  const current=groups.find(g=>g.id===activeGroup);
  if(current){
-  if(activeGroup==="pregacao"){activeCategory="campo";const allowed=current.sub.filter(([key])=>key==="campo"?enabled.campo===true:(enabled.testemunho_publico===true||(enabled.testemunho_publico===undefined&&enabled.campo===true))).map(([key])=>key);if(!allowed.includes(activeSubcategory))activeSubcategory=allowed[0];}
+  if(activeGroup==="pregacao"){activeCategory="campo";const allowed=current.sub.filter(([key])=>key==="campo"?enabled.campo===true:key==="testemunho_publico"?(enabled.testemunho_publico===true||(enabled.testemunho_publico===undefined&&enabled.campo===true)):enabled.campo===true).map(([key])=>key);if(!allowed.includes(activeSubcategory))activeSubcategory=allowed[0];}
   else if(activeGroup==="fim"){
    const allowed=current.categories;
    if(!allowed.includes(activeCategory))activeCategory=allowed[0];
@@ -338,12 +343,13 @@ function renderTabs(){
   $("#category-tabs").querySelectorAll("[data-subcategory]").forEach(b=>b.addEventListener("click",()=>{activeSubcategory=b.dataset.subcategory;if(activeGroup==="fim"){activeCategory=activeSubcategory;if(activeCategory==="fim_de_semana")activeDirectionFilter="vem";}renderTabs();render();}));
   $("#category-tabs").querySelectorAll("[data-direction-filter]").forEach(b=>b.addEventListener("click",()=>{activeDirectionFilter=b.dataset.directionFilter;renderTabs();render();}));
 }
+async function loadFieldGroups(){try{const r=await withTimeout(supabase.rpc("quadrocong_obter_grupos_campo",{p_codigo_acesso:congregation.codigo_acesso}),"A consulta dos grupos de campo");if(!r.error)fieldGroups=Array.isArray(r.data)?r.data:[];}catch(e){console.warn("Grupos de campo indisponíveis.",e);fieldGroups=[];}}
 async function loadItems(){const r=await withTimeout(supabase.rpc("quadrocong_listar_itens",{p_codigo:congregation.codigo_acesso,p_categoria:null}),"A consulta dos itens");if(r.error)throw r.error;items=dedupeMeetingItems(r.data||[]);renderTabs();render();}
 async function openCongregation(code){
  if(!supabase){showEntry();notify("Configure URL e chave anon do Supabase em js/config.js.");return;}
  loading(true);$("#entry-screen").hidden=true;
  try{const r=await withTimeout(supabase.rpc("quadrocong_obter_publica",{p_codigo:code}),"A consulta da congregação");if(r.error)throw r.error;congregation=Array.isArray(r.data)?r.data[0]:r.data;if(!congregation){showEntry();notify("Código não encontrado ou congregação inativa.");return;}
- localStorage.setItem("quadrocong_codigo",congregation.codigo_acesso);try{const cfg=await withTimeout(supabase.rpc("quadrocong_obter_config_horarios",{p_codigo_acesso:congregation.codigo_acesso}),"As configurações da congregação");if(!cfg.error&&cfg.data)congregationConfig={...congregationConfig,...cfg.data};}catch(e){console.warn("Configurações padrão indisponíveis; usando valores locais.",e);}const publicUrl=new URL(location.href);publicUrl.searchParams.set("c",congregation.codigo_acesso);history.replaceState({},"",publicUrl);$("#congregation-name").textContent=congregation.nome;$("#congregation-location").textContent=congregation.cidade_uf||"";$("#public-screen").hidden=false;await loadItems();
+ localStorage.setItem("quadrocong_codigo",congregation.codigo_acesso);await loadFieldGroups();try{const cfg=await withTimeout(supabase.rpc("quadrocong_obter_config_horarios",{p_codigo_acesso:congregation.codigo_acesso}),"As configurações da congregação");if(!cfg.error&&cfg.data)congregationConfig={...congregationConfig,...cfg.data};}catch(e){console.warn("Configurações padrão indisponíveis; usando valores locais.",e);}const publicUrl=new URL(location.href);publicUrl.searchParams.set("c",congregation.codigo_acesso);history.replaceState({},"",publicUrl);$("#congregation-name").textContent=congregation.nome;$("#congregation-location").textContent=congregation.cidade_uf||"";$("#public-screen").hidden=false;await loadItems();
  }catch(e){showEntry();notify(e.message||"Não foi possível carregar a programação.");}finally{loading(false);}
 }
 function shareText(i){

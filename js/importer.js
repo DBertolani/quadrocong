@@ -522,6 +522,21 @@ function cleanS140HeaderName(value){
  const corrections={fclipc:"FELIPE",fclipe:"FELIPE",fclip:"FELIPE"};
  return corrections[key]||raw;
 }
+function mergeS140WrappedLines(lines){
+ const out=[];
+ for(const raw of lines){
+  const line=String(raw||"").trim();if(!line)continue;
+  const prev=out[out.length-1]||"";
+  const prevLabel=/(?:Presidente|VIDEO|C[ÂA]MERA|INDICADOR\s+(?:ENTRADA|AUDIT[OÓ]RIO)|Estudante(?:\s*\/\s*Ajudante)?|Dirigente\s*\/\s*Leitor|Ora[cç][aã]o)\s*:\s*$/i.test(prev);
+  const prevDate=/\d{1,2}[/.]\d{1,2}[/.]\d{2,4}/.test(prev)&&!/Presidente\s*:/i.test(prev)&&/^Presidente\s*:/i.test(line);
+  const prevPart=/^\d{1,2}:\d{2}.*\b[1-8]\.\s/.test(prev)&&!/\(\s*\d+\s*min/i.test(prev);
+  const prayerContinuation=/^\d{1,2}:\d{2}/.test(prev)&&/^Ora[cç][aã]o\s*:/i.test(line);
+  const assignmentContinuation=/^\d{1,2}:\d{2}/.test(prev)&&/^\s*(?:Estudante|Dirigente\s*\/\s*Leitor)\s*:/i.test(line);
+  if(prevLabel||prevDate||prevPart||prayerContinuation||assignmentContinuation)out[out.length-1]=prev+" "+line;
+  else out.push(line);
+ }
+ return out;
+}
 function parseS140MeetingBlock(block){
  const d={partes:[],video:"",camera:"",indicador_entrada:"",indicador_auditorio:""};
  const secaoByTitle={tesouros:"tesouros",ministerio:"ministerio",vida_crista:"vida_crista"};
@@ -576,7 +591,7 @@ function parseS140MeetingBlock(block){
 function parseS140PdfPages(pages){
  const output=[];
  for(const page of pages){
-  const lines=pdfLines((page.__quadroItems||[]));
+  const lines=mergeS140WrappedLines(pdfLines((page.__quadroItems||[])));
   let pending=[],current=null;
   const flush=()=>{if(current){const parsed=parseS140MeetingBlock(current);if(parsed)output.push(parsed);current=null;}};
   for(const line of lines){
@@ -600,7 +615,7 @@ async function readPdf(file){
   const pages=[],allItems=[];
   for(let n=1;n<=pdf.numPages;n++){const page=await pdf.getPage(n),content=await page.getTextContent();page.__quadroItems=content.items||[];if(content.items?.length)allItems.push(...content.items);pages.push(page);$("#ocr-status").textContent="Analisando página "+n+" de "+pdf.numPages+"...";$("#ocr-progress").value=Math.round(n/pdf.numPages*35);}
   let found=cat()==="reuniao_meio_semana"?parseS140PdfPages(pages):parsePdfTextRows(allItems);
-  if(found.length){showRows(found);statusBox("PDF lido: "+found.length+" registro(s) encontrado(s). Revise os cards antes de publicar.","success");return;}
+  if(found.length){showRows(found);const expected=pages.reduce((n,page)=>n+pdfLines(page.__quadroItems||[]).filter(line=>/\\d{1,2}[/.]\\d{1,2}[/.]\\d{2,4}.*Presidente\\s*:/i.test(line)).length,0);if(expected>found.length)statusBox("Leitura parcial: "+found.length+" de "+expected+" reuniões identificadas. Confira se todas as datas aparecem na prévia e complete as que faltarem antes de publicar.","warning");else statusBox("PDF lido: "+found.length+" reunião(ões) S-140 identificada(s). Revise os cards antes de publicar.","success");return;}
   statusBox("O PDF não contém texto selecionável. Iniciando OCR das páginas...","info");
   worker=await Tesseract.createWorker("por",1,{logger:m=>{if(m.status)$("#ocr-status").textContent=m.status;}});found=[];
   for(let i=0;i<pages.length;i++){const page=pages[i],viewport=page.getViewport({scale:1.8}),canvas=document.createElement("canvas");canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);await page.render({canvasContext:canvas.getContext("2d"),viewport}).promise;const result=await worker.recognize(canvas.toDataURL("image/png"),{}, {text:true,blocks:true}),words=[];for(const block of (result.data?.blocks||[]))for(const para of (block.paragraphs||[]))for(const line of (para.lines||[]))for(const word of (line.words||[]))if(word?.text?.trim()&&word.bbox)words.push(word);let pageRows=[];if(cat()==="designacoes_mecanicas"){const grid=detectMechanicalGrid(canvas);if(grid)pageRows=await readMechanicalGrid(worker,canvas,grid);}if(!pageRows.length)pageRows=words.length?parseOCRWords(words):[];if(!pageRows.length)pageRows=parseOCRTextFallback(result.data?.text||"");found.push(...pageRows);$("#ocr-progress").value=35+Math.round((i+1)/pages.length*65);}

@@ -49,7 +49,7 @@ function buildForm(item){
   }
  }else app().fields[cat].forEach(f=>{if(f[0]!=="observacao")html+=input(f[1],f[0],d[f[0]],"text",cat==="designacoes_mecanicas");});
  html+='<div class="field-wrap full"><label for="field-observacao">Observação</label><textarea id="field-observacao" data-field="observacao" rows="2">'+esc(item?.observacao||"")+'</textarea></div>';
- $("#dynamic-fields").innerHTML=html;$("#item-form").hidden=false;
+ $("#dynamic-fields").innerHTML=html+datalistMarkup();$("#item-form").hidden=false;
  if(cat==="campo")$("#field-tipo_campo").addEventListener("change",()=>{const values={data_evento:$("#field-data_evento").value,hora_evento:$("#field-hora_evento").value,titulo:$("#field-titulo").value,observacao:$("#field-observacao").value,dirigente:$("#field-dirigente")?.value||"",local_saida:$("#field-local_saida")?.value||"",territorio:$("#field-territorio")?.value||""};buildForm({...item,categoria:cat,data_evento:values.data_evento,hora_evento:values.hora_evento,titulo:values.titulo,observacao:values.observacao,detalhes:{...d,...values,tipo_campo:$("#field-tipo_campo")?.value}});});
 }
 async function login(e){

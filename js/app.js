@@ -78,10 +78,13 @@ function firstMeetingValue(...values){
  }
  return "";
 }
-function meetingParts(value){
- if(Array.isArray(value))return value.filter(x=>x&&typeof x==="object"&&!Array.isArray(x));
- if(value&&typeof value==="object")return [value];
- return value?String(value).split(/\r?\n|\s*;\s*/).filter(Boolean).map((tema,idx)=>({numero:idx+1,tema})): [];
+function meetingParts(...values){
+ for(const value of values){
+  if(Array.isArray(value)){const list=value.filter(x=>x&&typeof x==="object"&&!Array.isArray(x));if(list.length)return list;}
+  if(value&&typeof value==="object")return [value];
+  if(value!==undefined&&value!==null&&String(value).trim())return String(value).split(/\r?\n|\s*;\s*/).filter(Boolean).map((tema,idx)=>({numero:idx+1,tema}));
+ }
+ return [];
 }
 function renderMeetingPart(part,index){
  const title=firstMeetingValue(part.tema,part.titulo,part.parte,part.nome_parte);

@@ -25,8 +25,10 @@ create table if not exists quadrocong.programacao_itens (
  titulo text,
  detalhes jsonb not null default '{}'::jsonb,
  observacao text,
- criado_em timestamptz not null default now()
+ criado_em timestamptz not null default now(),
+ atualizado_em timestamptz not null default now()
 );
+alter table quadrocong.programacao_itens add column if not exists atualizado_em timestamptz not null default now();
 create index if not exists programacao_itens_congregacao_data_idx on quadrocong.programacao_itens(congregacao_id,data_evento,categoria);
 create index if not exists programacao_itens_categoria_data_idx on quadrocong.programacao_itens(congregacao_id,categoria,data_evento);
 alter table quadrocong.congregacoes enable row level security;
@@ -248,6 +250,7 @@ declare
  v_data date;
  v_hora text;
  v_tipo text;
+ v_direcao text;
  v_existing_id uuid;
  n integer := 0;
  v_chave text;
@@ -263,18 +266,30 @@ begin
   select elem.value
   from jsonb_array_elements(coalesce(p_itens, '[]'::jsonb)) as elem(value)
  loop
-  v_data:=(v_item->>'data_evento')::date;v_hora:=nullif(trim(v_item->>'hora_evento'),'');v_tipo:=coalesce(nullif(trim(v_item->'detalhes'->>'tipo_campo'),''),'');
+  v_data:=(v_item->>'data_evento')::date;
+  v_hora:=nullif(trim(v_item->>'hora_evento'),'');
+  v_tipo:=coalesce(nullif(trim(v_item->'detalhes'->>'tipo_campo'),''),'');
+  v_direcao:=coalesce(nullif(lower(trim(v_item->'detalhes'->>'direcao')),''),'');
   v_chave:=v.id::text||'|'||p_categoria||'|'||v_data::text;
-  if p_categoria in ('campo','escalas') then v_chave:=v_chave||'|'||coalesce(v_hora,'')||'|'||v_tipo;end if;
+  if p_categoria in ('fim_de_semana') then
+   v_chave:=v_chave||'|'||v_direcao;
+  elsif p_categoria in ('campo','escalas') then
+   v_chave:=v_chave||'|'||coalesce(v_hora,'')||'|'||v_tipo;
+  end if;
   perform pg_advisory_xact_lock(hashtextextended(v_chave,0));
   v_existing_id:=null;
   select p.id into v_existing_id from quadrocong.programacao_itens as p
   where p.congregacao_id=v.id and p.categoria=p_categoria and p.data_evento=v_data
-   and (p_categoria not in ('campo','escalas') or (coalesce(nullif(trim(p.hora_evento),''),'')=coalesce(v_hora,'') and coalesce(nullif(trim(p.detalhes->>'tipo_campo'),''),'')=v_tipo))
+   and (
+    (p_categoria in ('reuniao_meio_semana','designacoes_mecanicas'))
+    or (p_categoria='fim_de_semana' and coalesce(nullif(lower(trim(p.detalhes->>'direcao')),''),'')=v_direcao)
+    or (p_categoria in ('campo','escalas') and coalesce(nullif(trim(p.hora_evento),''),'')=coalesce(v_hora,'') and coalesce(nullif(trim(p.detalhes->>'tipo_campo'),''),'')=v_tipo)
+   )
   order by p.criado_em desc,p.id limit 1 for update;
   if v_existing_id is not null then
-   update quadrocong.programacao_itens as p set hora_evento=v_hora,titulo=nullif(trim(v_item->>'titulo'),''),
-    detalhes=coalesce(v_item->'detalhes','{}'::jsonb),observacao=nullif(trim(v_item->>'observacao'),'') where p.id=v_existing_id;
+   update quadrocong.programacao_itens as p set hora_evento=v_hora,titulo=nullif(trim(v_item->>'titulo'),''), 
+    detalhes=coalesce(v_item->'detalhes','{}'::jsonb),observacao=nullif(trim(v_item->>'observacao'),''),atualizado_em=now()
+   where p.id=v_existing_id;
   else
    insert into quadrocong.programacao_itens(congregacao_id,categoria,data_evento,hora_evento,titulo,detalhes,observacao)
    values(v.id,p_categoria,v_data,v_hora,nullif(trim(v_item->>'titulo'),''),coalesce(v_item->'detalhes','{}'::jsonb),nullif(trim(v_item->>'observacao'),''));

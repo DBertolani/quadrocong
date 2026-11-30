@@ -371,3 +371,35 @@ input,select,textarea{border-color:#d7e2e7;border-radius:11px}
  flex:0 0 auto;
  white-space:nowrap;
 }
+
+
+/* UX: filtro de direção dos discursos */
+.direction-filters{display:flex;align-items:center;gap:7px;flex-wrap:wrap;border-top:1px solid #edf1f4;padding-top:10px;margin-top:9px}
+.direction-filter{display:inline-flex;align-items:center;gap:7px;border:1px solid #dce6e9;background:#f8fafb;color:#526273;border-radius:9px;padding:8px 12px;font:700 .75rem 'Manrope',sans-serif;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
+.direction-filter:hover{border-color:#9bb9c2;background:#eef5f6}
+.direction-filter.active{background:#e4eff2;border-color:#9bb9c2;color:var(--petrol);box-shadow:inset 0 0 0 1px #c7dce1}
+.direction-filter .tab-count{margin:0}
+.speech-date-badges{display:inline-flex;align-items:center;justify-content:flex-end;gap:6px;flex-wrap:wrap}
+.speech-direction-badge{display:inline-flex;align-items:center;white-space:nowrap;border-radius:20px;padding:5px 8px;font-size:.62rem;font-weight:850;letter-spacing:.01em}
+.speech-direction-badge.coming{background:#e7f4f1;color:#27665b;border:1px solid #c5e3da}
+.speech-direction-badge.going{background:#fff1e8;color:#9a542d;border:1px solid #f1d3bf}
+.speech-card .program-date{align-items:center}
+.speech-card .date-main{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.speech-time{font-size:.75rem;font-weight:700;color:#607482;white-space:nowrap}
+.speech-theme{margin:0 0 12px!important;font-size:1.12rem!important;line-height:1.35;color:#123b4a}
+.speech-details{display:grid;gap:8px}
+.speech-detail{display:flex;align-items:flex-start;gap:9px;font-size:.84rem;line-height:1.45;color:#334155}
+.speech-detail>i{flex:0 0 17px;text-align:center;color:#64838d;margin-top:2px}
+.speech-detail strong{color:#536474;font-weight:750}
+.program-card.card-passado{opacity:.56;filter:saturate(.72);transition:opacity .18s ease,filter .18s ease,transform .18s ease,box-shadow .18s ease}
+.program-card.card-passado:hover{opacity:.9;filter:saturate(.9)}
+.program-card.card-passado .date-seal.realized{background:#edf0f2;color:#64748b;border:1px solid #d8e0e5}
+@media(max-width:650px){
+ .direction-filters{flex-wrap:nowrap;overflow-x:auto;padding-bottom:3px}
+ .direction-filter{flex:0 0 auto;padding:7px 9px;font-size:.68rem}
+ .speech-card .program-date{align-items:flex-start}
+ .speech-date-badges{gap:4px}
+ .speech-direction-badge{font-size:.56rem;padding:4px 6px}
+ .speech-theme{font-size:1rem!important}
+ .speech-detail{font-size:.78rem}
+}

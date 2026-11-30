@@ -352,3 +352,22 @@ input,select,textarea{border-color:#d7e2e7;border-radius:11px}
 .s140-tech-layout:has(.s140-tech-left:empty):has(.s140-tech-right:empty){display:none}
 .s140-final-prayer{flex-wrap:nowrap;white-space:nowrap;overflow-x:auto}
 @media(max-width:600px){.witness-turns{grid-template-columns:1fr}.special-event-content{padding:.8rem}}
+
+/* Auditoria MWB: oração final mantém o mesmo fluxo horizontal da inicial. */
+.s140-closing>.s140-final-prayer{
+ display:flex;
+ flex-direction:row;
+ align-items:center;
+ justify-content:flex-start;
+ flex-wrap:nowrap;
+ gap:.4rem;
+ min-width:0;
+ white-space:nowrap;
+ overflow-x:auto;
+}
+.s140-closing>.s140-final-prayer>span,
+.s140-closing>.s140-final-prayer>strong{
+ display:inline-block;
+ flex:0 0 auto;
+ white-space:nowrap;
+}

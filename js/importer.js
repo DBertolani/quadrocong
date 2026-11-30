@@ -642,17 +642,27 @@ async function readGoogleSheet(url){
  try{
   const parsed=new URL(url.trim()),host=parsed.hostname.toLowerCase(),parts=parsed.pathname.split("/").filter(Boolean);
   if(parsed.protocol!=="https:"||!host.endsWith("docs.google.com"))throw new Error("Cole um link HTTPS válido do Google Sheets.");
-  const pos=parts.indexOf("spreadsheets"),id=pos>=0&&parts[pos+1]==="d"?parts[pos+2]:"";
+  const pos=parts.indexOf("spreadsheets");
+  const publishedId=pos>=0&&parts[pos+1]==="d"&&parts[pos+2]==="e";
+  const id=pos>=0&&parts[pos+1]==="d"?(publishedId?parts[pos+3]:parts[pos+2]):"";
   if(!id)throw new Error("Não foi possível identificar o ID da planilha nesse link.");
-  const gid=parsed.searchParams.get("gid"),published=parts.includes("pub")||parts.includes("pubhtml"),format=(parsed.searchParams.get("output")||"").toLowerCase()==="csv"?"csv":"xlsx";
-  const endpoint=new URL("https://docs.google.com/spreadsheets/d/"+encodeURIComponent(id)+(published?"/pub":"/export"));
-  endpoint.searchParams.set(published?"output":"format",format);if(gid!==null)endpoint.searchParams.set("gid",gid);
+  const hashParams=new URLSearchParams(parsed.hash.startsWith("#")?parsed.hash.slice(1):parsed.hash);
+  const gid=parsed.searchParams.get("gid")??hashParams.get("gid");
+  const published=publishedId||parts.includes("pub")||parts.includes("pubhtml");
+  const output=(parsed.searchParams.get("output")||"").toLowerCase(),format=output==="csv"?"csv":"xlsx";
+  const basePath=published?(publishedId?"/spreadsheets/d/e/"+encodeURIComponent(id)+"/pub":"/spreadsheets/d/"+encodeURIComponent(id)+"/pub"):"/spreadsheets/d/"+encodeURIComponent(id)+"/export";
+  const endpoint=new URL("https://docs.google.com"+basePath);
+  endpoint.searchParams.set(published?"output":"format",format);
+  if(gid!==null)endpoint.searchParams.set("gid",gid);
   const response=await fetch(endpoint.toString(),{method:"GET",mode:"cors",credentials:"omit"});
   if(!response.ok)throw new Error(response.status===401||response.status===403?"A planilha está privada. No Google Sheets, abra Compartilhar → Acesso geral → Qualquer pessoa com o link → Leitor e tente novamente.":"O Google não liberou a exportação (HTTP "+response.status+"). Confira o compartilhamento e a publicação.");
-  const buffer=await response.arrayBuffer();if(!buffer.byteLength)throw new Error("O Google retornou uma planilha vazia.");
-  const wb=XLSX.read(buffer,{type:"array",cellDates:true}),sheet=wb.Sheets[wb.SheetNames[0]];
+  let wb;
+  if(format==="csv"){const csv=await response.text();if(/<html|accounts\.google\.com|signin/i.test(csv.slice(0,1200)))throw new Error("O Google solicitou login. Defina o acesso como “Qualquer pessoa com o link — Leitor”.");wb=XLSX.read(csv,{type:"string",cellDates:true});}
+  else{const buffer=await response.arrayBuffer();if(!buffer.byteLength)throw new Error("O Google retornou uma planilha vazia.");wb=XLSX.read(buffer,{type:"array",cellDates:true});}
+  const sheet=wb.Sheets[wb.SheetNames[0]];
   if(!sheet)throw new Error("Não foi encontrada uma aba legível.");
-  const raw=XLSX.utils.sheet_to_json(sheet,{defval:""});if(!raw.length)throw new Error("Não foram encontrados registros na aba selecionada. Confira o gid e os cabeçalhos.");
+  const raw=XLSX.utils.sheet_to_json(sheet,{defval:""});
+  if(!raw.length)throw new Error("Não foram encontrados registros na aba selecionada. Confira o gid e os cabeçalhos.");
   showRows(raw.map(normalize));help.textContent="Planilha lida com sucesso ("+(gid!==null?"aba gid="+gid:"primeira aba")+"). Revise os selos antes de publicar.";
  }catch(e){const msg=e.message||"Não foi possível acessar a planilha.";help.textContent=msg;if(/privada|permissão|leitor|login/i.test(msg))statusBox(msg,"warning");else if(e instanceof TypeError)statusBox("O navegador não conseguiu ler a exportação pública (possível CORS). Confirme “Qualquer pessoa com o link pode ler” ou publique a planilha na Web.","warning");else statusBox(msg,"error");}
 }

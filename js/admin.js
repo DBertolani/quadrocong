@@ -4,7 +4,7 @@ let adminPin="",adminCode="",importerReady=false,publishers=[],fieldGroups=[],fi
 const esc=v=>app().escapeHtml(v);
 async function rpc(name,args){const r=await app().supabase.rpc(name,args);if(r.error)throw r.error;return r.data;}
 let feedbackTimer=0;
-function feedback(message,type="success",duration=3500){const box=$("#admin-feedback");if(!box)return;clearTimeout(feedbackTimer);box.textContent=message;box.className="admin-feedback "+type;box.hidden=false;feedbackTimer=setTimeout(()=>{box.hidden=true;},duration);}
+function feedback(message,type="success",duration=3500){const box=$("#admin-feedback");if(!box)return;const topDialog=document.querySelector("dialog[open]");const host=topDialog||document.body;if(box.parentElement!==host)host.appendChild(box);clearTimeout(feedbackTimer);box.textContent=message;box.className="admin-feedback "+type;box.hidden=false;feedbackTimer=setTimeout(()=>{box.hidden=true;},duration);}
 function error(id,msg){const e=$(id);if(e){e.textContent=msg;e.hidden=false;}feedback("⚠ "+msg,"error",6000);}
 function clear(id){const e=$(id);if(e)e.hidden=true;}
 async function runSave(button,errorId,successMessage,task){if(!button||button.dataset.saving==="true")return;const original=button.innerHTML;button.dataset.saving="true";button.disabled=true;button.textContent="Salvando...";clear(errorId);let ok=false;try{await task();ok=true;feedback("✓ "+successMessage,"success",3500);button.textContent="✓ Salvo!";setTimeout(()=>{button.innerHTML=original;button.disabled=false;delete button.dataset.saving;},2000);}catch(e){error(errorId,e.message||"Não foi possível salvar.");}finally{if(!ok){button.innerHTML=original;button.disabled=false;delete button.dataset.saving;}}}

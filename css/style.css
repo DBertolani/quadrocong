@@ -60,3 +60,13 @@ input,select,textarea{border-color:#d7e2e7;border-radius:11px}
  .congregation-heading{margin:13px 0 20px}
 }
 @media(min-width:721px) and (max-width:980px){.app-shell{max-width:900px}.program-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Navegação principal e opções internas do quadro */
+.category-tabs{display:block;overflow:visible;padding-top:13px}
+.main-tabs{display:flex;gap:8px;overflow-x:auto;padding:2px 1px 8px;scrollbar-width:thin}
+.main-tab{font-size:12px;font-weight:800;letter-spacing:.25px;padding:11px 16px;border-radius:10px}
+.sub-tabs{display:flex;gap:7px;flex-wrap:wrap;border-top:1px solid #edf1f4;padding-top:11px;margin-top:3px}
+.sub-tab{border:1px solid #dce6e9;background:#f7fafb;color:#526273;border-radius:9px;padding:9px 13px;font:600 12px 'Manrope',sans-serif;cursor:pointer;transition:background .15s,border-color .15s,color .15s}
+.sub-tab:hover{border-color:#9bb9c2;background:#eef5f6}
+.sub-tab.active{background:#e4eff2;border-color:#9bb9c2;color:var(--petrol);box-shadow:inset 0 0 0 1px #c7dce1}
+@media(max-width:650px){.main-tabs{gap:6px}.main-tab{padding:10px 13px;font-size:11px}.sub-tabs{flex-wrap:nowrap;overflow-x:auto;padding-bottom:3px}.sub-tab{flex:0 0 auto}}

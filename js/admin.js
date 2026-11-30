@@ -1,4 +1,4 @@
-import "./app.js?v=etapa2-config-publicadores-20261130";
+import "./app.js?v=etapa2-campo-grupos-gerador-20261201";
 const $=s=>document.querySelector(s), app=()=>window.QuadroCong;
 let adminPin="",adminCode="",importerReady=false,publishers=[],fieldGroups=[],fieldTimeRows=[],fieldGeneration=[];
 const esc=v=>app().escapeHtml(v);

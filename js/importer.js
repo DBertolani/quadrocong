@@ -4,7 +4,7 @@ const $=s=>document.querySelector(s);
 let deps=null,rows=[],busy=false,googleAccessToken="",googleTokenExpiresAt=0,googleTokenClient=null;
 const esc=v=>deps.app().escapeHtml(v),cat=()=>$("#import-category").value||deps.getCategory();
 const fields={
- campo:[["tipo_campo","Tipo de campo"],["subcategoria","Subcategoria"],["dirigente","Dirigente"],["local_saida","Local de saída"],["dia_semana","Dia da semana"],["local_manha","Local — Manhã"],["nomes_manha","Designados — Manhã"],["local_tarde","Local — Tarde"],["nomes_tarde","Designados — Tarde"],["local_tardinha","Local — Tardinha"],["nomes_tardinha","Designados — Tardinha"],["observacao","Observação"]],
+ campo:[["tipo_campo","Tipo de campo"],["dirigente","Dirigente"],["local_saida","Local de saída"],["observacao","Observação"]],
  reuniao_meio_semana:[["presidente","Presidente"],["tesouros","Tesouros"],["ministerio","Ministério"],["vida_crista","Vida Cristã"],["estudo_dirigente","Estudo bíblico — Dirigente"],["estudo_leitor","Estudo bíblico — Leitor"],["observacao","Observação"]],
  fim_de_semana:[["presidente","Presidente"],["orador","Orador que vem"],["congregacao_orador","Congregação do orador"],["tema_numero","Nº do tema"],["tema","Tema do discurso"],["orador_sai","Orador que vai"],["congregacao_destino","Congregação de destino"],["tema_sai_numero","Nº do tema de destino"],["tema_sai","Tema de destino"],["evento_especial","Evento especial"],["sentinela_dirigente","A Sentinela — Dirigente"],["sentinela_leitor","A Sentinela — Leitor"],["observacao","Observação"]],
  designacoes_mecanicas:[["presidencia","Presidência"],["suporte_video","Suporte de Vídeo / JW Library"],["indicador_auditorio","Indicador Auditório"],["indicador_entrada","Indicador Entrada"],["camera","Câmera"],["extras","Microfone / Som"],["observacao","Observação"]],
@@ -12,7 +12,9 @@ const fields={
 };
 const WITNESS_KEYS=["subcategoria","dia_semana","local_manha","nomes_manha","local_tarde","nomes_tarde","local_tardinha","nomes_tardinha"];
 const isWitnessRecord=item=>{const d=item?.detalhes||{},n=v=>String(v??"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[\s-]+/g,"_");return n(d.subcategoria)==="testemunho_publico"||n(d.tipo_campo)==="testemunho_publico";};
-const cols=(includeWitness=rows.length===0||rows.some(isWitnessRecord))=>[["data_evento","Data (AAAA-MM-DD)"],["hora_evento","Hora"],["titulo","Título"],...fields[cat()].filter(x=>x[0]!=="observacao"&&(includeWitness||!WITNESS_KEYS.includes(x[0]))),["observacao","Observação"]];
+const witnessFields=[["subcategoria","Subcategoria"],["dia_semana","Dia da semana"],["local_manha","Local — Manhã"],["nomes_manha","Designados — Manhã"],["local_tarde","Local — Tarde"],["nomes_tarde","Designados — Tarde"],["local_tardinha","Local — Tardinha"],["nomes_tardinha","Designados — Tardinha"]];
+const importFields=()=>[...fields[cat()],...(cat()==="campo"?witnessFields:[])];
+const cols=(includeWitness=rows.length===0||rows.some(isWitnessRecord))=>[["data_evento","Data (AAAA-MM-DD)"],["hora_evento","Hora"],["titulo","Título"],...fields[cat()].filter(x=>x[0]!=="observacao"),...(cat()==="campo"&&includeWitness?witnessFields.filter(x=>x[0]!=="subcategoria"):[]),["observacao","Observação"]];
 function dateISO(v){
  if(v instanceof Date&&!isNaN(v))return v.getFullYear()+"-"+String(v.getMonth()+1).padStart(2,"0")+"-"+String(v.getDate()).padStart(2,"0");
  if(typeof v==="number"&&XLSX.SSF){const p=XLSX.SSF.parse_date_code(v);if(p)return p.y+"-"+String(p.m).padStart(2,"0")+"-"+String(p.d).padStart(2,"0");}
@@ -22,7 +24,7 @@ function dateISO(v){
 function normalize(raw){
  const norm=s=>String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]/g,"");
  const find=(...keys)=>{const wanted=new Set(keys.flat().filter(Boolean).map(norm));const k=Object.keys(raw).find(x=>wanted.has(norm(x)));return k===undefined?"":raw[k];};
- const d={};fields[cat()].forEach(([key,label])=>{const v=find(norm(label),norm(key),...(headerAliases[key]||[]));if(v!==""&&v!=null)d[key]=String(v).trim();});
+ const d={};importFields().forEach(([key,label])=>{const v=find(norm(label),norm(key),...(headerAliases[key]||[]));if(v!==""&&v!=null)d[key]=String(v).trim();});
  if(cat()==="campo"&&(WITNESS_KEYS.slice(2).some(key=>String(d[key]||"").trim())||norm(d.subcategoria)==="testemunhopublico"||norm(d.tipo_campo)==="testemunhopublico"))d.subcategoria="testemunho_publico";
  return {data_evento:dateISO(find("dataevento","data")),hora_evento:String(find("hora","horaevento")||"").trim(),titulo:String(find("titulo","atividade","evento")||"").trim(),detalhes:d,observacao:d.observacao||""};
 }
@@ -107,7 +109,7 @@ function groupOCRLines(words){
  return lines.map(line=>{line.words.sort((a,b)=>a._xc-b._xc);line.y=line.words.reduce((s,w)=>s+w._yc,0)/line.words.length;line.text=line.words.map(w=>w.text).join(" ");return line;}).sort((a,b)=>a.y-b.y);
 }
 function findHeaderColumns(lines){
- const defs=[["data_evento",headerAliases.data_evento],...fields[cat()].map(([key])=>[key,headerAliases[key]||[key]])];
+ const defs=[["data_evento",headerAliases.data_evento],...importFields().map(([key])=>[key,headerAliases[key]||[key]])];
  let best=null,bestCount=0;
  for(const line of lines){
   const tokens=line.words.map(w=>({w,n:normOCR(w.text)}));const found=[];
@@ -181,7 +183,7 @@ function parseOCRWords(words){
    const columns=headers.length?headers:inferColumnsFromGaps(lines);
    if(columns.length){
     const mapped=cellsFromLine(line,columns);
-    fields[cat()].forEach(([key])=>{const v=cleanEdge(mapped[key]);if(v)details[key]=v;});
+    const mappedFields=cat()==="campo"&&headers.some(c=>WITNESS_KEYS.includes(c.key))?importFields():fields[cat()];mappedFields.forEach(([key])=>{const v=cleanEdge(mapped[key]);if(v)details[key]=v;});
    }else fields[cat()].forEach(([key],i)=>{const v=valueCells[i]?.text;if(v)details[key]=v;});
   }
   out.push({data_evento:date.iso,hora_evento:"",titulo:"",detalhes:details,observacao:details.observacao||""});

@@ -472,11 +472,71 @@ function openImporter(){
  $("#import-category").value=deps.getCategory();
  try{dialog.showModal();}catch(err){statusBox("Não foi possível abrir a janela de importação: "+(err?.message||err),"error");}
 }
+
+const PDFJS_URL="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js";
+async function loadPdfJs(){
+ if(window.pdfjsLib)return window.pdfjsLib;
+ await new Promise((resolve,reject)=>{const script=document.createElement("script");script.src=PDFJS_URL;script.onload=resolve;script.onerror=()=>reject(new Error("Não foi possível carregar o leitor de PDF."));document.head.append(script);});
+ if(!window.pdfjsLib)throw new Error("O leitor de PDF não foi inicializado.");
+ window.pdfjsLib.GlobalWorkerOptions.workerSrc="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
+ return window.pdfjsLib;
+}
+function parsePdfTextRows(items){
+ const words=items.filter(x=>String(x.str||"").trim()).map(x=>({text:String(x.str).trim(),x:Number(x.transform?.[4]||0),y:Number(x.transform?.[5]||0),w:Number(x.width||0)})).sort((a,b)=>b.y-a.y||a.x-b.x);
+ const lines=[];
+ for(const word of words){let line=lines.find(l=>Math.abs(l.y-word.y)<=3);if(!line){line={y:word.y,items:[]};lines.push(line);}line.items.push(word);}
+ lines.forEach(l=>l.items.sort((a,b)=>a.x-b.x));
+ const aliases={data_evento:["data","datas","date"],hora_evento:["hora","horario"],titulo:["titulo","atividade"]};
+ Object.entries(headerAliases).forEach(([key,values])=>aliases[key]=values);
+ let header=null,headerIndex=-1;
+ for(let i=0;i<lines.length;i++){const hits=[];for(const item of lines[i].items){const n=normOCR(item.text);const key=Object.keys(aliases).find(k=>aliases[k].some(a=>normOCR(a)===n));if(key&&!hits.some(h=>h.key===key))hits.push({key,x:item.x+item.w/2});}if(hits.length>=2){header=hits.sort((a,b)=>a.x-b.x);headerIndex=i;break;}}
+ if(!header)return [];
+ const bounds=header.map((h,i)=>({key:h.key,min:i?((header[i-1].x+h.x)/2):-Infinity,max:i<header.length-1?((h.x+header[i+1].x)/2):Infinity})),out=[];
+ for(const line of lines.slice(headerIndex+1)){const cells={};bounds.forEach(b=>cells[b.key]="");for(const item of line.items){const x=item.x+item.w/2,b=bounds.find(v=>x>=v.min&&x<v.max);if(b)cells[b.key]+=(cells[b.key]?" ":"")+item.text;}const dateValue=cells.data_evento||Object.values(cells).find(v=>parseDateOCR(v)),date=parseDateOCR(dateValue);if(!date)continue;const raw={};Object.entries(cells).forEach(([k,v])=>{if(k!=="data_evento"&&v)raw[k==="hora_evento"?"hora":k]=v;});out.push({...normalize(raw),data_evento:date.iso});}
+ return out;
+}
+async function readPdf(file){
+ const progress=$("#ocr-progress-wrap");let worker=null;$("#import-error").hidden=true;clearStatus();progress.hidden=false;$("#ocr-progress").value=0;
+ try{
+  statusBox("Abrindo PDF e extraindo o conteúdo...","info");const pdfjs=await loadPdfJs(),pdf=await pdfjs.getDocument({data:await file.arrayBuffer()}).promise;
+  if(pdf.numPages>20)throw new Error("Este PDF possui "+pdf.numPages+" páginas. Para manter o processamento leve, importe até 20 páginas por vez.");
+  const pages=[],allItems=[];
+  for(let n=1;n<=pdf.numPages;n++){const page=await pdf.getPage(n),content=await page.getTextContent();if(content.items?.length)allItems.push(...content.items);pages.push(page);$("#ocr-status").textContent="Analisando página "+n+" de "+pdf.numPages+"...";$("#ocr-progress").value=Math.round(n/pdf.numPages*35);}
+  let found=parsePdfTextRows(allItems);
+  if(found.length){showRows(found);statusBox("PDF lido: "+found.length+" registro(s) encontrado(s). Revise os cards antes de publicar.","success");return;}
+  statusBox("O PDF não contém texto selecionável. Iniciando OCR das páginas...","info");
+  worker=await Tesseract.createWorker("por",1,{logger:m=>{if(m.status)$("#ocr-status").textContent=m.status;}});found=[];
+  for(let i=0;i<pages.length;i++){const page=pages[i],viewport=page.getViewport({scale:1.8}),canvas=document.createElement("canvas");canvas.width=Math.ceil(viewport.width);canvas.height=Math.ceil(viewport.height);await page.render({canvasContext:canvas.getContext("2d"),viewport}).promise;const result=await worker.recognize(canvas.toDataURL("image/png"),{}, {text:true,blocks:true}),words=[];for(const block of (result.data?.blocks||[]))for(const para of (block.paragraphs||[]))for(const line of (para.lines||[]))for(const word of (line.words||[]))if(word?.text?.trim()&&word.bbox)words.push(word);let pageRows=words.length?parseOCRWords(words):[];if(!pageRows.length)pageRows=parseOCRTextFallback(result.data?.text||"");found.push(...pageRows);$("#ocr-progress").value=35+Math.round((i+1)/pages.length*65);}
+  if(!found.length)throw new Error("Não foi possível identificar linhas com datas válidas. Confira a qualidade do PDF.");showRows(found);statusBox("OCR concluído: "+found.length+" registro(s) encontrado(s) em "+pdf.numPages+" página(s). Revise antes de publicar.","success");
+ }catch(e){fail(e.message||"Erro ao ler PDF.");statusBox(e.message||"Erro ao ler PDF.","error");}
+ finally{if(worker){try{await worker.terminate();}catch(_){}}progress.hidden=true;}
+}
+function buildExtraImportOptions(){
+ const tabs=$(".import-tabs");if(!tabs||$("#pdf-import-tab"))return;
+ tabs.insertAdjacentHTML("beforeend",'<button type="button" class="import-tab" data-import-tab="pdf" id="pdf-import-tab">Arquivo PDF</button><button type="button" class="import-tab" data-import-tab="google" id="google-import-tab">Google Sheets</button>');
+ $("#import-image-panel").insertAdjacentHTML("afterend",'<section id="import-pdf-panel" class="import-panel" hidden><p class="muted">Importe PDFs com texto ou documentos digitalizados. PDFs digitalizados serão processados pelo OCR já utilizado nas imagens.</p><label class="file-button">Selecionar PDF<input id="pdf-file" type="file" accept="application/pdf,.pdf"></label></section><section id="import-google-panel" class="import-panel" hidden><p class="muted">Cole o link de uma planilha do Google. Planilhas públicas são importadas diretamente; se o acesso exigir login, o sistema identificará a restrição e explicará a autorização necessária.</p><label for="google-sheet-url">Link da planilha Google</label><input id="google-sheet-url" type="url" placeholder="https://docs.google.com/spreadsheets/d/..." autocomplete="url"><button id="import-google-sheet" class="secondary-button" type="button">Ler Google Sheets</button><p id="google-sheet-help" class="muted" role="status"></p></section>');
+}
+async function readGoogleSheet(url){
+ const help=$("#google-sheet-help");help.textContent="Verificando acesso à planilha...";
+ try{
+  const parsed=new URL(url.trim()),match=parsed.pathname.match(/\/spreadsheets\/d\/([a-zA-Z0-9-_]+)/);
+  if(!/docs\.google\.com$/.test(parsed.hostname)||!match)throw new Error("Cole um link válido do Google Sheets.");
+  const endpoint="https://docs.google.com/spreadsheets/d/"+encodeURIComponent(match[1])+"/export?format=csv&gid="+encodeURIComponent(parsed.searchParams.get("gid")||"0");
+  const response=await fetch(endpoint,{method:"GET",mode:"cors",credentials:"omit"});
+  if(!response.ok)throw new Error(response.status===401||response.status===403?"A planilha parece ser privada ou não está compartilhada para leitura. Para acessá-la, será necessário autorizar uma conta Google por OAuth.":"O Google não liberou a exportação (HTTP "+response.status+"). Verifique se a planilha está publicada ou compartilhada para leitura.");
+  const text=await response.text();if(/<html|accounts\.google\.com|signin/i.test(text.slice(0,1200)))throw new Error("O Google solicitou login: esta planilha é privada ou não está publicada. A leitura privada exige conexão autorizada com uma conta Google (OAuth).");
+  const wb=XLSX.read(text,{type:"string"}),raw=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:""});
+  if(!raw.length)throw new Error("Não foram encontrados registros na primeira aba. Confira se o gid corresponde à aba desejada.");
+  showRows(raw.map(normalize));help.textContent="Importação carregada. Revise os registros antes de publicar.";
+ }catch(e){const msg=e.message||"Não foi possível acessar a planilha.";help.textContent=msg;if(/privada|login|OAuth|autoriz/i.test(msg))statusBox(msg+" A leitura privada depende de configuração OAuth do Google; nenhuma senha será solicitada ou armazenada.","warning");else fail(msg);}
+}
+
 function initImporter(options){
  deps=options;
  const categorySelect=$("#import-category");
  categorySelect.innerHTML=Object.keys(deps.app().categories).map(k=>'<option value="'+k+'">'+esc(deps.app().categories[k])+'</option>').join("");
  categorySelect.value=deps.getCategory();
+ buildExtraImportOptions();
  // Listener direto e delegação: cobre tanto o botão atual quanto renderizações dinâmicas.
  $("#open-importer")?.addEventListener("click",openImporter);
  if(!document.documentElement.dataset.importerDelegation){
@@ -488,10 +548,12 @@ function initImporter(options){
  }
  $("#close-importer").addEventListener("click",()=>$("#importer-dialog").close());
  $("#import-category").addEventListener("change",()=>{rows=[];render();});
- document.querySelectorAll("[data-import-tab]").forEach(b=>b.addEventListener("click",()=>{const t=b.dataset.importTab;document.querySelectorAll("[data-import-tab]").forEach(x=>x.classList.toggle("active",x===b));$("#import-sheet-panel").hidden=t!=="sheet";$("#import-image-panel").hidden=t!=="image";}));
+ $(".import-tabs").addEventListener("click",e=>{const b=e.target.closest("[data-import-tab]");if(!b)return;const t=b.dataset.importTab;document.querySelectorAll("[data-import-tab]").forEach(x=>x.classList.toggle("active",x===b));$("#import-sheet-panel").hidden=t!=="sheet";$("#import-image-panel").hidden=t!=="image";$("#import-pdf-panel").hidden=t!=="pdf";$("#import-google-panel").hidden=t!=="google";});
  $("#download-template").addEventListener("click",template);
  $("#sheet-file").addEventListener("change",e=>{e.preventDefault();e.stopPropagation();const file=e.currentTarget.files?.[0];if(file)readSheet(file);});
  $("#image-file").addEventListener("change",e=>{e.preventDefault();e.stopPropagation();const file=e.currentTarget.files?.[0];if(file)readImage(file);});
+ $("#pdf-file").addEventListener("change",e=>{e.preventDefault();e.stopPropagation();const file=e.currentTarget.files?.[0];if(file)readPdf(file);});
+ $("#import-google-sheet").addEventListener("click",()=>{const url=$("#google-sheet-url").value.trim();if(!url)return fail("Cole o link da planilha Google.");readGoogleSheet(url);});
  $("#importer-dialog").addEventListener("paste",e=>{const it=[...(e.clipboardData?.items||[])].find(x=>x.type.startsWith("image/"));if(it){e.preventDefault();readImage(it.getAsFile());}});
  $("#preview-cards").addEventListener("click",e=>{const b=e.target.closest("[data-remove]");if(b){rows=collect();rows.splice(Number(b.dataset.remove),1);render();}});
  $("#preview-cards").addEventListener("change",()=>{rows=collect();});

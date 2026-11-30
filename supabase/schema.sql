@@ -240,11 +240,10 @@ end;
 $$;
 create or replace function public.quadrocong_salvar_lote(p_codigo text,p_pin text,p_categoria text,p_itens jsonb)
 returns integer
-language plpgsql security definer set search_path=pg_catalog,quadrocong,extensions
+language plpgsql security definer set search_path = public, quadrocong, extensions
 as $$
 declare
  v quadrocong.congregacoes%rowtype;
- x record;
  v_item jsonb;
  v_data date;
  v_hora text;
@@ -259,10 +258,12 @@ begin
  if p_categoria is null or p_categoria not in ('campo','reuniao_meio_semana','fim_de_semana','designacoes_mecanicas','escalas') then raise exception 'Categoria inválida.'; end if;
  if p_itens is null or jsonb_typeof(p_itens)<>'array' then raise exception 'A lista de itens precisa ser um array JSON.'; end if;
  if jsonb_array_length(p_itens)=0 then raise exception 'A lista de itens está vazia.'; end if;
- if exists(select 1 from jsonb_array_elements(p_itens) as x(item) where nullif(x.item->>'data_evento','') is null or (x.item->>'data_evento') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$') then raise exception 'Todos os itens precisam conter data válida no formato AAAA-MM-DD.'; end if;
- for x in select value as item from jsonb_array_elements(p_itens)
+ if exists(select 1 from jsonb_array_elements(p_itens) as elem(value) where nullif(elem.value->>'data_evento','') is null or (elem.value->>'data_evento') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$') then raise exception 'Todos os itens precisam conter data válida no formato AAAA-MM-DD.'; end if;
+ for v_item in
+  select elem.value
+  from jsonb_array_elements(coalesce(p_itens, '[]'::jsonb)) as elem(value)
  loop
-  v_item:=x.item;v_data:=(v_item->>'data_evento')::date;v_hora:=nullif(trim(v_item->>'hora_evento'),'');v_tipo:=coalesce(nullif(trim(v_item->'detalhes'->>'tipo_campo'),''),'');
+  v_data:=(v_item->>'data_evento')::date;v_hora:=nullif(trim(v_item->>'hora_evento'),'');v_tipo:=coalesce(nullif(trim(v_item->'detalhes'->>'tipo_campo'),''),'');
   v_chave:=v.id::text||'|'||p_categoria||'|'||v_data::text;
   if p_categoria in ('campo','escalas') then v_chave:=v_chave||'|'||coalesce(v_hora,'')||'|'||v_tipo;end if;
   perform pg_advisory_xact_lock(hashtextextended(v_chave,0));

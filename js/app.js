@@ -17,6 +17,7 @@ function mechanicalIcon(key,fallback="fa-circle-info"){
 
 const supabase=window.supabase?.createClient&&SUPABASE_URL.startsWith("https://")&&SUPABASE_ANON_KEY.startsWith("ey")?window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY):null;
 let congregation=null,items=[],congregationConfig={mwb_dia:3,mwb_hora:"19:00",fds_dia:6,fds_hora:"18:00",campo_horarios:[{dia:6,hora:"09:00"},{dia:0,hora:"09:00"}]},publicadores=[],fieldGroups=[],activeCategory=null,activeGroup=null,activeSubcategory=null,activeDirectionFilter="vem",periodOffset=0,periodMode="week";
+const state={congregacao:null,configuracoes:congregationConfig,publicadores,gruposCampo:fieldGroups,programacao:items};
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function normalizeISODate(value){
  const raw=String(value??"").trim();
@@ -343,13 +344,13 @@ function renderTabs(){
   $("#category-tabs").querySelectorAll("[data-subcategory]").forEach(b=>b.addEventListener("click",()=>{activeSubcategory=b.dataset.subcategory;if(activeGroup==="fim"){activeCategory=activeSubcategory;if(activeCategory==="fim_de_semana")activeDirectionFilter="vem";}renderTabs();render();}));
   $("#category-tabs").querySelectorAll("[data-direction-filter]").forEach(b=>b.addEventListener("click",()=>{activeDirectionFilter=b.dataset.directionFilter;renderTabs();render();}));
 }
-async function loadFieldGroups(){try{const r=await withTimeout(supabase.rpc("quadrocong_obter_grupos_campo",{p_codigo_acesso:congregation.codigo_acesso}),"A consulta dos grupos de campo");if(!r.error)fieldGroups=Array.isArray(r.data)?r.data:[];}catch(e){console.warn("Grupos de campo indisponíveis.",e);fieldGroups=[];}if(congregation){renderTabs();render();}}
-async function loadItems(){const r=await withTimeout(supabase.rpc("quadrocong_listar_itens",{p_codigo:congregation.codigo_acesso,p_categoria:null}),"A consulta dos itens");if(r.error)throw r.error;items=dedupeMeetingItems(r.data||[]);renderTabs();render();}
+async function loadFieldGroups(){try{const r=await withTimeout(supabase.rpc("quadrocong_obter_grupos_campo",{p_codigo_acesso:congregation.codigo_acesso}),"A consulta dos grupos de campo");if(!r.error)fieldGroups=Array.isArray(r.data)?r.data:[];state.gruposCampo=fieldGroups;}catch(e){console.warn("Grupos de campo indisponíveis.",e);fieldGroups=[];}if(congregation){renderTabs();render();}}
+async function loadItems(){const r=await withTimeout(supabase.rpc("quadrocong_listar_itens",{p_codigo:congregation.codigo_acesso,p_categoria:null}),"A consulta dos itens");if(r.error)throw r.error;items=dedupeMeetingItems(r.data||[]);state.programacao=items;renderTabs();render();}
 async function openCongregation(code){
  if(!supabase){showEntry();notify("Configure URL e chave anon do Supabase em js/config.js.");return;}
  loading(true);$("#entry-screen").hidden=true;
- try{const r=await withTimeout(supabase.rpc("quadrocong_obter_publica",{p_codigo:code}),"A consulta da congregação");if(r.error)throw r.error;congregation=Array.isArray(r.data)?r.data[0]:r.data;if(!congregation){showEntry();notify("Código não encontrado ou congregação inativa.");return;}
- localStorage.setItem("quadrocong_codigo",congregation.codigo_acesso);await loadFieldGroups();try{const cfg=await withTimeout(supabase.rpc("quadrocong_obter_config_horarios",{p_codigo_acesso:congregation.codigo_acesso}),"As configurações da congregação");if(!cfg.error&&cfg.data)congregationConfig={...congregationConfig,...cfg.data};}catch(e){console.warn("Configurações padrão indisponíveis; usando valores locais.",e);}const publicUrl=new URL(location.href);publicUrl.searchParams.set("c",congregation.codigo_acesso);history.replaceState({},"",publicUrl);$("#congregation-name").textContent=congregation.nome;$("#congregation-location").textContent=congregation.cidade_uf||"";$("#public-screen").hidden=false;await loadItems();
+ try{const r=await withTimeout(supabase.rpc("quadrocong_obter_publica",{p_codigo:code}),"A consulta da congregação");if(r.error)throw r.error;congregation=Array.isArray(r.data)?r.data[0]:r.data;state.congregacao=congregation;if(!congregation){showEntry();notify("Código não encontrado ou congregação inativa.");return;}
+ localStorage.setItem("quadrocong_codigo",congregation.codigo_acesso);await loadFieldGroups();try{const cfg=await withTimeout(supabase.rpc("quadrocong_obter_config_horarios",{p_codigo_acesso:congregation.codigo_acesso}),"As configurações da congregação");if(!cfg.error&&cfg.data){congregationConfig={...congregationConfig,...cfg.data};state.configuracoes=congregationConfig;}}catch(e){console.warn("Configurações padrão indisponíveis; usando valores locais.",e);}const publicUrl=new URL(location.href);publicUrl.searchParams.set("c",congregation.codigo_acesso);history.replaceState({},"",publicUrl);$("#congregation-name").textContent=congregation.nome;$("#congregation-location").textContent=congregation.cidade_uf||"";$("#public-screen").hidden=false;await loadItems();
  }catch(e){showEntry();notify(e.message||"Não foi possível carregar a programação.");}finally{loading(false);}
 }
 function shareText(i){
@@ -378,11 +379,10 @@ let savedFontScale=16;try{savedFontScale=Number(localStorage.getItem(FONT_SCALE_
 $("#font-decrease").addEventListener("click",()=>applyFontScale(Math.max(16,Number(document.documentElement.dataset.fontSize||16)-2)));
 $("#font-increase").addEventListener("click",()=>applyFontScale(Math.min(22,Number(document.documentElement.dataset.fontSize||16)+2)));
 const settingsToggle=$("#settings-toggle"),settingsPopover=$("#settings-popover"),adminDialog=$("#admin-dialog");
-function closeSettings(){settingsPopover.hidden=true;settingsPopover.style.pointerEvents="none";settingsToggle.setAttribute("aria-expanded","false");}
-function openSettings(){settingsPopover.hidden=false;settingsPopover.style.pointerEvents="auto";settingsToggle.setAttribute("aria-expanded","true");}
-function closeAdminDialog(){if(adminDialog.open){adminDialog.close();resetAdminDialogState();}else resetAdminDialogState();}
-function resetAdminDialogState(){adminDialog.hidden=true;adminDialog.setAttribute("aria-hidden","true");adminDialog.classList.remove("is-open");adminDialog.style.pointerEvents="none";const feedback=$("#admin-feedback");if(feedback)feedback.hidden=true;closeSettings();}
-function openAdminDialog(section="programacao"){window.QuadroCongRequestedSection=section;closeSettings();adminDialog.hidden=false;adminDialog.setAttribute("aria-hidden","false");adminDialog.classList.add("is-open");adminDialog.style.pointerEvents="auto";$("#admin-code").value=getCode();if(window.QuadroCongAdmin?.isAuthenticated?.())window.QuadroCongAdmin.showSection(section);if(!adminDialog.open)adminDialog.showModal();}
+function closeSettings(){settingsPopover.hidden=true;settingsToggle.setAttribute("aria-expanded","false");}
+function openSettings(){settingsPopover.hidden=false;settingsToggle.setAttribute("aria-expanded","true");}
+function closeAdminDialog(){if(adminDialog.open)adminDialog.close();closeSettings();}
+function openAdminDialog(section="programacao"){window.QuadroCongRequestedSection=section;closeSettings();$("#admin-code").value=getCode();if(window.QuadroCongAdmin?.isAuthenticated?.())window.QuadroCongAdmin.showSection(section);if(!adminDialog.open)adminDialog.showModal();}
 function setEditorMenuState(authenticated){$("#open-admin").hidden=Boolean(authenticated);$("#editor-shortcuts").hidden=!authenticated;$("#menu-admin-logout").hidden=!authenticated;}
 settingsToggle.addEventListener("click",e=>{e.stopPropagation();if(settingsPopover.hidden)openSettings();else closeSettings();});
 settingsPopover.addEventListener("click",e=>e.stopPropagation());
@@ -393,8 +393,8 @@ $("#editor-shortcuts").addEventListener("click",e=>{const b=e.target.closest("[d
 $("#menu-admin-logout").addEventListener("click",()=>$("#admin-logout").click());
 $("#close-admin").addEventListener("click",closeAdminDialog);
 adminDialog.addEventListener("click",e=>{if(e.target===adminDialog)closeAdminDialog();});
-adminDialog.addEventListener("close",resetAdminDialogState);
+adminDialog.addEventListener("close",()=>{closeSettings();const feedback=$("#admin-feedback");if(feedback)feedback.hidden=true;});
 
-window.QuadroCong={get supabase(){return supabase;},get congregation(){return congregation;},get items(){return items;},get config(){return congregationConfig;},set config(v){congregationConfig=v||{};},get publicadores(){return publicadores;},set publicadores(v){publicadores=Array.isArray(v)?v:[];},categories:CATEGORIES,fields:FIELDS,get activeCategory(){return activeCategory;},set activeCategory(v){activeCategory=v;},get activeGroup(){return activeGroup;},reload:loadItems,reloadFieldGroups:loadFieldGroups,render,renderTabs,notify,escapeHtml:esc,dateText,openCongregation,openAdminDialog,closeAdminDialog,setEditorMenuState,get fieldGroups(){return fieldGroups;}};
+window.QuadroCong={get supabase(){return supabase;},get congregation(){return congregation;},get items(){return items;},get config(){return congregationConfig;},set config(v){congregationConfig=v||{};},get publicadores(){return publicadores;},set publicadores(v){publicadores=Array.isArray(v)?v:[];},categories:CATEGORIES,fields:FIELDS,get activeCategory(){return activeCategory;},set activeCategory(v){activeCategory=v;},get activeGroup(){return activeGroup;},reload:loadItems,reloadFieldGroups:loadFieldGroups,render,renderTabs,notify,escapeHtml:esc,dateText,openCongregation,openAdminDialog,closeAdminDialog,setEditorMenuState,get fieldGroups(){return fieldGroups;},fieldSubcategory,state,setPublicadores(v){publicadores=Array.isArray(v)?v:[];state.publicadores=publicadores;},setGruposCampo(v){fieldGroups=Array.isArray(v)?v:[];state.gruposCampo=fieldGroups;},setConfiguracoes(v){congregationConfig=v||{};state.configuracoes=congregationConfig;},async reloadCongregation(){const r=await withTimeout(supabase.rpc("quadrocong_obter_publica",{p_codigo:congregation.codigo_acesso}),"A confirmação das configurações");if(r.error)throw r.error;congregation=Array.isArray(r.data)?r.data[0]:r.data;state.congregacao=congregation;renderTabs();render();return congregation;}};
 if(window.__quadroCongBootTimer)clearTimeout(window.__quadroCongBootTimer);
 const code=new URLSearchParams(location.search).get("c")?.trim().toLowerCase();if(code){$("#congregation-code").value=code;openCongregation(code);}else showEntry();

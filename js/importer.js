@@ -751,15 +751,15 @@ function parseSpeakerArrangement(rows,year){
 function parseWitnessPublicRows(rows,year){
  const norm=normOCR,headerIndex=rows.findIndex(row=>{
   const headers=row.map(norm);
-  return headers.some(x=>["data","dataevento","dia"].includes(x))&&headers.some(x=>x.includes("localmanha")||x.includes("nomesmanha")||x.includes("designadosmanha"));
+  return headers.some(x=>["data","dataevento","dia"].includes(x)||x.startsWith("datado"))&&headers.some(x=>["localmanha","localdamanha","manhalocal"].includes(x)||["nomesmanha","nomesdamanha","designadosmanha","publicadoresmanha"].includes(x));
  });
  if(headerIndex<0)return [];
  const headers=rows[headerIndex].map(norm),find=(...keys)=>headers.findIndex(h=>keys.includes(h));
  const col={
-  date:find("data","dataevento","dia"),day:find("diasemana"),
-  local_manha:find("localmanha","manhalocal"),nomes_manha:find("nomesmanha","designadosmanha","publicadoresmanha"),
-  local_tarde:find("localtarde","tardelocal"),nomes_tarde:find("nomestarde","designadostarde","publicadorestarde"),
-  local_tardinha:find("localtardinha","tardinhalocal","localfimdetarde"),nomes_tardinha:find("nomestardinha","designadostardinha","publicadorestardinha"),
+  date:find("data","dataevento","dia","datadoevento"),day:find("diasemana"),
+  local_manha:find("localmanha","localdamanha","manhalocal"),nomes_manha:find("nomesmanha","nomesdamanha","designadosmanha","publicadoresmanha"),
+  local_tarde:find("localtarde","localdatarde","tardelocal"),nomes_tarde:find("nomestarde","nomesdatarde","designadostarde","publicadorestarde"),
+  local_tardinha:find("localtardinha","localdatardinha","tardinhalocal","localfimdetarde"),nomes_tardinha:find("nomestardinha","nomesdatardinha","designadostardinha","publicadorestardinha"),
   observacao:find("observacao")
  };
  const out=[];

@@ -4,13 +4,15 @@ const $=s=>document.querySelector(s);
 let deps=null,rows=[],busy=false,googleAccessToken="",googleTokenExpiresAt=0,googleTokenClient=null;
 const esc=v=>deps.app().escapeHtml(v),cat=()=>$("#import-category").value||deps.getCategory();
 const fields={
- campo:[["tipo_campo","Tipo de campo"],["dirigente","Dirigente"],["local_saida","Local de saída"],["observacao","Observação"]],
+ campo:[["tipo_campo","Tipo de campo"],["subcategoria","Subcategoria"],["dirigente","Dirigente"],["local_saida","Local de saída"],["dia_semana","Dia da semana"],["local_manha","Local — Manhã"],["nomes_manha","Designados — Manhã"],["local_tarde","Local — Tarde"],["nomes_tarde","Designados — Tarde"],["local_tardinha","Local — Tardinha"],["nomes_tardinha","Designados — Tardinha"],["observacao","Observação"]],
  reuniao_meio_semana:[["presidente","Presidente"],["tesouros","Tesouros"],["ministerio","Ministério"],["vida_crista","Vida Cristã"],["estudo_dirigente","Estudo bíblico — Dirigente"],["estudo_leitor","Estudo bíblico — Leitor"],["observacao","Observação"]],
  fim_de_semana:[["presidente","Presidente"],["orador","Orador que vem"],["congregacao_orador","Congregação do orador"],["tema_numero","Nº do tema"],["tema","Tema do discurso"],["orador_sai","Orador que vai"],["congregacao_destino","Congregação de destino"],["tema_sai_numero","Nº do tema de destino"],["tema_sai","Tema de destino"],["evento_especial","Evento especial"],["sentinela_dirigente","A Sentinela — Dirigente"],["sentinela_leitor","A Sentinela — Leitor"],["observacao","Observação"]],
  designacoes_mecanicas:[["presidencia","Presidência"],["suporte_video","Suporte de Vídeo / JW Library"],["indicador_auditorio","Indicador Auditório"],["indicador_entrada","Indicador Entrada"],["camera","Câmera"],["extras","Microfone / Som"],["observacao","Observação"]],
  escalas:[["periodo","Período"],["equipe","Equipe / Grupo"],["tarefa","Tarefa"],["observacao","Observação"]]
 };
-const cols=()=>[["data_evento","Data (AAAA-MM-DD)"],["hora_evento","Hora"],["titulo","Título"],...fields[cat()].filter(x=>x[0]!=="observacao"),["observacao","Observação"]];
+const WITNESS_KEYS=["subcategoria","dia_semana","local_manha","nomes_manha","local_tarde","nomes_tarde","local_tardinha","nomes_tardinha"];
+const isWitnessRecord=item=>{const d=item?.detalhes||{},n=v=>String(v??"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[\s-]+/g,"_");return n(d.subcategoria)==="testemunho_publico"||n(d.tipo_campo)==="testemunho_publico";};
+const cols=(includeWitness=rows.length===0||rows.some(isWitnessRecord))=>[["data_evento","Data (AAAA-MM-DD)"],["hora_evento","Hora"],["titulo","Título"],...fields[cat()].filter(x=>x[0]!=="observacao"&&(includeWitness||!WITNESS_KEYS.includes(x[0]))),["observacao","Observação"]];
 function dateISO(v){
  if(v instanceof Date&&!isNaN(v))return v.getFullYear()+"-"+String(v.getMonth()+1).padStart(2,"0")+"-"+String(v.getDate()).padStart(2,"0");
  if(typeof v==="number"&&XLSX.SSF){const p=XLSX.SSF.parse_date_code(v);if(p)return p.y+"-"+String(p.m).padStart(2,"0")+"-"+String(p.d).padStart(2,"0");}
@@ -21,18 +23,19 @@ function normalize(raw){
  const norm=s=>String(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]/g,"");
  const find=(...keys)=>{const wanted=new Set(keys.flat().filter(Boolean).map(norm));const k=Object.keys(raw).find(x=>wanted.has(norm(x)));return k===undefined?"":raw[k];};
  const d={};fields[cat()].forEach(([key,label])=>{const v=find(norm(label),norm(key),...(headerAliases[key]||[]));if(v!==""&&v!=null)d[key]=String(v).trim();});
+ if(cat()==="campo"&&(WITNESS_KEYS.slice(2).some(key=>String(d[key]||"").trim())||norm(d.subcategoria)==="testemunhopublico"||norm(d.tipo_campo)==="testemunhopublico"))d.subcategoria="testemunho_publico";
  return {data_evento:dateISO(find("dataevento","data")),hora_evento:String(find("hora","horaevento")||"").trim(),titulo:String(find("titulo","atividade","evento")||"").trim(),detalhes:d,observacao:d.observacao||""};
 }
-function naturalKey(item){const k=[cat(),item.data_evento||""];if(cat()==="campo"||cat()==="escalas")k.push(String(item.hora_evento||"").trim(),String(item.detalhes?.tipo_campo||"").trim().toLowerCase());return k.join("|");}
+function naturalKey(item){const k=[cat(),item.data_evento||""];if(cat()==="campo"||cat()==="escalas")k.push(String(item.hora_evento||"").trim(),String(item.detalhes?.tipo_campo||"").trim().toLowerCase(),String(item.detalhes?.subcategoria||"").trim().toLowerCase());return k.join("|");}
 function dedupeRows(list){const m=new Map();list.forEach(x=>{if(x&&Object.values(x).some(v=>String(v??"").trim()))m.set(naturalKey(x),{...x,detalhes:{...(x.detalhes||{})}});});return [...m.values()];}
-function existingMatch(item){return (deps?.app()?.items||[]).some(x=>{if(x.categoria!==cat()||x.data_evento!==item.data_evento)return false;if(cat()==="campo"||cat()==="escalas")return String(x.hora_evento||"").trim()===String(item.hora_evento||"").trim()&&String(x.detalhes?.tipo_campo||"").trim().toLowerCase()===String(item.detalhes?.tipo_campo||"").trim().toLowerCase();return true;});}
+function existingMatch(item){return (deps?.app()?.items||[]).some(x=>{if(x.categoria!==cat()||x.data_evento!==item.data_evento)return false;if(cat()==="campo"||cat()==="escalas")return String(x.hora_evento||"").trim()===String(item.hora_evento||"").trim()&&String(x.detalhes?.tipo_campo||"").trim().toLowerCase()===String(item.detalhes?.tipo_campo||"").trim().toLowerCase()&&String(x.detalhes?.subcategoria||"").trim().toLowerCase()===String(item.detalhes?.subcategoria||"").trim().toLowerCase();return true;});}
 function showRows(a){rows=dedupeRows(a.map(x=>({...x,detalhes:{...(x?.detalhes||{})}})));render();}
 function render(){
  $("#import-preview").hidden=!rows.length;$("#preview-count").textContent=rows.length+" registro(s) para revisar. Os selos indicam se cada programação será criada ou atualizada.";
  $("#preview-cards").innerHTML=rows.map((r,i)=>{
   const isS140=cat()==="reuniao_meio_semana"&&Array.isArray(r.detalhes?.partes);
   const update=existingMatch(r),status='<span class="import-match '+(update?"update":"new")+'">'+(update?"Atualiza programação existente":"Novo")+'</span>';
-  const base=cols().map(([k,label])=>{const v=k==="data_evento"?r.data_evento:k==="hora_evento"?r.hora_evento:k==="titulo"?r.titulo:k==="observacao"?r.observacao:r.detalhes[k]||"";return '<label class="preview-field '+(["titulo","observacao"].includes(k)?"full":"")+'">'+esc(label)+'<input data-key="'+k+'" value="'+esc(v)+'" '+(k==="data_evento"?'type="date" required':'type="text"')+'></label>';}).join("");
+  const base=cols(rows.some(isWitnessRecord)).map(([k,label])=>{const v=k==="data_evento"?r.data_evento:k==="hora_evento"?r.hora_evento:k==="titulo"?r.titulo:k==="observacao"?r.observacao:r.detalhes[k]||"";return '<label class="preview-field '+(["titulo","observacao"].includes(k)?"full":"")+'">'+esc(label)+'<input data-key="'+k+'" value="'+esc(v)+'" '+(k==="data_evento"?'type="date" required':'type="text"')+'></label>';}).join("");
   if(!isS140)return '<article class="preview-card" data-row="'+i+'"><div class="preview-card-head"><span>Registro '+(i+1)+'</span>'+status+'<button class="remove-preview" type="button" data-remove="'+i+'">Remover</button></div>'+base+'</article>';
   const extra=[["leitura_biblica","Leitura bíblica"],["video","Vídeo"],["camera","Câmera"],["indicador_entrada","Indicador Entrada"],["indicador_auditorio","Indicador Auditório"],["cantico_inicial","Cântico inicial"],["oracao_inicial","Oração inicial"],["cantico_meio","Cântico intermediário"],["cantico_final","Cântico final"],["oracao_final","Oração final"],["comentarios_finais_duracao","Duração dos comentários finais"],["estudo_biblico_dirigente","Estudo bíblico — Dirigente"],["estudo_biblico_leitor","Estudo bíblico — Leitor"]];
   const extraHtml='<div class="preview-subhead">Cabeçalho e apoio técnico</div>'+extra.map(([k,label])=>'<label class="preview-field">'+esc(label)+'<input data-detail-key="'+k+'" value="'+esc(r.detalhes[k]||"")+'"></label>').join("");
@@ -69,7 +72,7 @@ function template(){const headers=cols(),o={};headers.forEach(([k])=>o[k]=k==="d
 async function readSheet(file){try{const wb=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:true});wb.__quadroFileName=file.name||"";prepareWorkbook(wb,null,"Arquivo");}catch(e){fail(e.message||"Erro ao ler planilha.");}};
 const headerAliases={
  data_evento:["data","datas","date"],hora_evento:["hora","horario"],titulo:["titulo","atividade","evento"],
- dirigente:["dirigente"],local_saida:["local","localdesaida","territorio","territ"],
+ dirigente:["dirigente"],local_saida:["local","localdesaida","territorio","territ"],subcategoria:["subcategoria","categoria"],dia_semana:["diasemana","dia"],local_manha:["localmanha","manhalocal"],nomes_manha:["nomesmanha","designadosmanha","publicadoresmanha"],local_tarde:["localtarde","tardelocal"],nomes_tarde:["nomestarde","designadostarde","publicadorestarde"],local_tardinha:["localtardinha","tardinh a","localfimdetarde"],nomes_tardinha:["nomestardinha","designadostardinha","publicadorestardinha"],
  presidente:["presidente"],tesouros:["tesouros"],ministerio:["ministerio"],vida_crista:["vidacrista"],
  estudo_dirigente:["dirigenteestudobiblico","estudodirigente"],estudo_leitor:["leitor","estudoleitor"],
  orador:["orador","oradorquevem"],congregacao_orador:["congregacao","congregacaodoorador"],
@@ -745,6 +748,31 @@ function parseSpeakerArrangement(rows,year){
  }
  return out;
 }
+function parseWitnessPublicRows(rows,year){
+ const norm=normOCR,headerIndex=rows.findIndex(row=>{
+  const headers=row.map(norm);
+  return headers.some(x=>["data","dataevento","dia"].includes(x))&&headers.some(x=>x.includes("localmanha")||x.includes("nomesmanha")||x.includes("designadosmanha"));
+ });
+ if(headerIndex<0)return [];
+ const headers=rows[headerIndex].map(norm),find=(...keys)=>headers.findIndex(h=>keys.includes(h));
+ const col={
+  date:find("data","dataevento","dia"),day:find("diasemana"),
+  local_manha:find("localmanha","manhalocal"),nomes_manha:find("nomesmanha","designadosmanha","publicadoresmanha"),
+  local_tarde:find("localtarde","tardelocal"),nomes_tarde:find("nomestarde","designadostarde","publicadorestarde"),
+  local_tardinha:find("localtardinha","tardinhalocal","localfimdetarde"),nomes_tardinha:find("nomestardinha","designadostardinha","publicadorestardinha"),
+  observacao:find("observacao")
+ };
+ const out=[];
+ for(const row of rows.slice(headerIndex+1)){
+  const raw=String(row[col.date]??"").trim(),direct=dateISO(raw),date=validISODate(direct)?direct:monthDate(raw,year);
+  if(!date)continue;
+  const d={subcategoria:"testemunho_publico"};
+  Object.entries(col).forEach(([key,index])=>{if(index<0||key==="date")return;const value=String(row[index]??"").trim();if(value)d[key]=value;});
+  if(!Object.keys(d).some(k=>!["subcategoria","dia_semana"].includes(k)))continue;
+  out.push({data_evento:date,hora_evento:"",titulo:"Testemunho Público",detalhes:d,observacao:d.observacao||""});
+ }
+ return out;
+}
 function parseFieldHybrid(rows,year){
  const out=[],dates=[];
  rows.forEach((r,ri)=>r.forEach((cell,c)=>{const iso=monthDate(cell,year);if(iso)dates.push({r:ri,c,iso});}));
@@ -782,7 +810,7 @@ function parseFieldHybrid(rows,year){
  }
  return out;
 }
-function parseSelectedSheet(wb,i){const name=wb.SheetNames[i],sheet=wb.Sheets[name],rows=XLSX.utils.sheet_to_json(sheet,{header:1,defval:"",raw:false}),year=inferredYear(wb,name);if(cat()==="campo"){const p=parseFieldHybrid(rows,year);if(p.length)return p;}if(cat()==="fim_de_semana"){const p=parseSpeakerArrangement(rows,year);if(p.length)return p;}return XLSX.utils.sheet_to_json(sheet,{defval:""}).map(normalize);}
+function parseSelectedSheet(wb,i){const name=wb.SheetNames[i],sheet=wb.Sheets[name],rows=XLSX.utils.sheet_to_json(sheet,{header:1,defval:"",raw:false}),year=inferredYear(wb,name);if(cat()==="campo"){const witness=parseWitnessPublicRows(rows,year);if(witness.length)return witness;const p=parseFieldHybrid(rows,year);if(p.length)return p;}if(cat()==="fim_de_semana"){const p=parseSpeakerArrangement(rows,year);if(p.length)return p;}return XLSX.utils.sheet_to_json(sheet,{defval:""}).map(normalize);}
 function prepareWorkbook(wb,gid,source){pendingWorkbook=wb;pendingPreferredGid=gid==null?null:String(gid);const s=$("#source-sheet-select"),picker=$("#sheet-picker");s.innerHTML="";wb.SheetNames.forEach((name,i)=>{const meta=wb.Workbook?.Sheets?.[i]||{},o=document.createElement("option");o.value=String(i);o.textContent=name+(meta.Hidden?" (oculta)":"");o.dataset.gid=String(meta.sheetId??"");s.append(o);});const preferred=pendingPreferredGid===null?-1:wb.SheetNames.findIndex((_,i)=>String(wb.Workbook?.Sheets?.[i]?.sheetId??"")===pendingPreferredGid);s.value=String(preferred>=0?preferred:0);picker.hidden=false;$("#google-sheet-help").textContent=source+" carregado: "+wb.SheetNames.length+" aba(s). Selecione a aba e gere a prévia.";}
 function loadSelectedSheet(){if(!pendingWorkbook)return fail("Carregue primeiro um arquivo ou link do Google Sheets.");const i=Number($("#source-sheet-select").value),name=pendingWorkbook.SheetNames[i];if(!name)return fail("Selecione uma aba válida.");const p=parseSelectedSheet(pendingWorkbook,i);if(!p.length)throw Error("A aba “"+name+"” não contém registros reconhecíveis.");showRows(p);$("#google-sheet-help").textContent="Prévia gerada da aba “"+name+"”. Revise os selos antes de publicar.";}
 

@@ -9,7 +9,7 @@
   <title>QuadroCong</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="css/style.css?v=weekend-direction-past-cards-20261130">
+  <link rel="stylesheet" href="css/style.css?v=ux-mobile-icons-20261130">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -38,7 +38,7 @@
     }, true);
   </script>
   <!-- admin.js importa app.js; manter um único ponto de entrada evita executar o app duas vezes. -->
-  <script type="module" src="js/admin.js?v=pdf-date-validation-20261130"></script>
+  <script type="module" src="js/admin.js?v=ux-mobile-icons-20261130"></script>
 </head>
 <body>
   <div class="app-shell">
@@ -94,7 +94,7 @@
       <div class="admin-welcome"><h3 id="admin-congregation-name"></h3><p class="muted">Gerencie as abas e a programação publicada.</p></div>
       <section class="admin-section"><h3>Abas visíveis</h3><div id="tab-settings" class="tab-settings"></div><button id="save-tabs" class="secondary-button" type="button">Salvar abas visíveis</button></section>
       <section class="admin-section"><div class="section-heading"><h3>Programação</h3><div class="section-actions"><button id="open-importer" class="secondary-button compact" type="button"><i class="fa-solid fa-file-import"></i> Importar Programação</button><button id="new-item" class="primary-button compact" type="button"><i class="fa-solid fa-plus"></i> Novo item</button></div></div>
-        <div class="form-stack"><label for="admin-category">Categoria</label><select id="admin-category"></select><button id="duplicate-week" class="secondary-button" type="button"><i class="fa-regular fa-copy"></i> Duplicar Semana Anterior</button></div>
+        <div class="form-stack"><label for="admin-category">Categoria</label><select id="admin-category"></select></div>
         <div id="admin-items" class="admin-items"></div>
         <form id="item-form" class="form-stack item-form" hidden><h4 id="item-form-title">Novo item</h4><input type="hidden" id="item-id"><div id="dynamic-fields" class="dynamic-fields"></div><div class="form-actions"><button id="cancel-item" class="secondary-button" type="button">Cancelar</button><button class="primary-button" type="submit">Salvar item</button></div><p id="item-error" class="form-error" hidden></p></form>
       </section>

@@ -23,7 +23,6 @@ function withTimeout(request,label,ms=15000){
 }
 function getCode(){return new URLSearchParams(location.search).get("c")?.trim().toLowerCase()||localStorage.getItem("quadrocong_codigo")||"";}
 function showEntry(){$("#entry-screen").hidden=false;$("#public-screen").hidden=true;loading(false);}
-function cardText(i){const d=i.detalhes||{};const p=[CATEGORIES[i.categoria],dateText(i.data_evento),i.hora_evento,i.titulo];Object.entries(d).forEach(([k,v])=>{if(v){const f=FIELDS[i.categoria].find(x=>x[0]===k);p.push((f?f[1]:k)+": "+v);}});if(i.observacao)p.push(i.observacao);return p.filter(Boolean).join("\n");}
 function fieldType(i){return i.categoria==="campo"&&i.detalhes?.tipo_campo==="carrinho"?"carrinho":"campo";}
 function fieldLabel(i,key){
  if(i.categoria==="campo"&&fieldType(i)==="carrinho"){

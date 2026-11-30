@@ -133,7 +133,7 @@ function indicatorFromDetails(details,key){
    return label.includes(key==="entrada"?"entrada":"auditorio");
   });
   if(found){
-   if(typeof found==="string"){const match=found.match(/[:=-]\\s*(.+)$/);return match?match[1].trim():"";}
+   if(typeof found==="string"){const match=found.match(/[:=-]\s*(.+)$/);return match?match[1].trim():"";}
    return firstMeetingValue(found.nome,found.designado,found.titular,found.estudante,found.responsavel,found.valor);
   }
   return "";

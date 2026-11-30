@@ -138,7 +138,11 @@ function indicatorFromDetails(details,key){
   }
   return "";
  }
- if(source&&typeof source==="object")return firstMeetingValue(source[key],source[key==="auditorio"?"auditório":"entrada"]);
+ if(source&&typeof source==="object"){
+  const wanted=key==="auditorio"?"auditorio":"entrada";
+  const entry=Object.entries(source).find(([name])=>normalizeSubcategory(name)===wanted);
+  return entry?firstMeetingValue(entry[1]):"";
+ }
  if(typeof source==="string"){
   const label=key==="entrada"?"entrada":"(?:auditorio|audit[oó]rio)";
   const match=source.match(new RegExp(label+"\\s*[:=-]\\s*([^;|\\n]+)","i"));

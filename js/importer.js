@@ -72,7 +72,7 @@ function template(){const headers=cols(),o={};headers.forEach(([k])=>o[k]=k==="d
 async function readSheet(file){try{const wb=XLSX.read(await file.arrayBuffer(),{type:"array",cellDates:true});wb.__quadroFileName=file.name||"";prepareWorkbook(wb,null,"Arquivo");}catch(e){fail(e.message||"Erro ao ler planilha.");}};
 const headerAliases={
  data_evento:["data","datas","date"],hora_evento:["hora","horario"],titulo:["titulo","atividade","evento"],
- dirigente:["dirigente"],local_saida:["local","localdesaida","territorio","territ"],subcategoria:["subcategoria","categoria"],dia_semana:["diasemana","dia"],local_manha:["localmanha","manhalocal"],nomes_manha:["nomesmanha","designadosmanha","publicadoresmanha"],local_tarde:["localtarde","tardelocal"],nomes_tarde:["nomestarde","designadostarde","publicadorestarde"],local_tardinha:["localtardinha","tardinh a","localfimdetarde"],nomes_tardinha:["nomestardinha","designadostardinha","publicadorestardinha"],
+ dirigente:["dirigente"],local_saida:["local","localdesaida","territorio","territ"],subcategoria:["subcategoria","categoria"],dia_semana:["diasemana","dia"],local_manha:["localmanha","manhalocal"],nomes_manha:["nomesmanha","designadosmanha","publicadoresmanha"],local_tarde:["localtarde","tardelocal"],nomes_tarde:["nomestarde","designadostarde","publicadorestarde"],local_tardinha:["localtardinha","tardinha","localfimdetarde"],nomes_tardinha:["nomestardinha","designadostardinha","publicadorestardinha"],
  presidente:["presidente"],tesouros:["tesouros"],ministerio:["ministerio"],vida_crista:["vidacrista"],
  estudo_dirigente:["dirigenteestudobiblico","estudodirigente"],estudo_leitor:["leitor","estudoleitor"],
  orador:["orador","oradorquevem"],congregacao_orador:["congregacao","congregacaodoorador"],

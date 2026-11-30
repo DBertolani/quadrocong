@@ -11,8 +11,16 @@ const $=(s,root=document)=>root.querySelector(s);
 const supabase=window.supabase?.createClient&&SUPABASE_URL.startsWith("https://")&&SUPABASE_ANON_KEY.startsWith("ey")?window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY):null;
 let congregation=null,items=[],activeCategory=null,activeGroup=null,activeSubcategory=null,periodOffset=0,periodMode="week";
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const localDate=v=>{const a=String(v).split("-").map(Number);return new Date(a[0],a[1]-1,a[2]);};
-const dateText=v=>new Intl.DateTimeFormat("pt-BR",{weekday:"long",day:"2-digit",month:"long",year:"numeric"}).format(localDate(v));
+function normalizeISODate(value){
+ const raw=String(value??"").trim();
+ let m=raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:$|[T\s])/);
+ if(m){const y=Number(m[1]),mo=Number(m[2]),d=Number(m[3]),date=new Date(y,mo-1,d);return date.getFullYear()===y&&date.getMonth()===mo-1&&date.getDate()===d?y+"-"+String(mo).padStart(2,"0")+"-"+String(d).padStart(2,"0"):"";}
+ m=raw.match(/^(\d{1,2})[/.](\d{1,2})[/.](\d{4})$/);
+ if(m){const d=Number(m[1]),mo=Number(m[2]),y=Number(m[3]),date=new Date(y,mo-1,d);return date.getFullYear()===y&&date.getMonth()===mo-1&&date.getDate()===d?y+"-"+String(mo).padStart(2,"0")+"-"+String(d).padStart(2,"0"):"";}
+ return "";
+}
+const localDate=v=>{const iso=normalizeISODate(v)||String(v).slice(0,10),a=iso.split("-").map(Number);return new Date(a[0],a[1]-1,a[2]);};
+const dateText=v=>normalizeISODate(v)?new Intl.DateTimeFormat("pt-BR",{weekday:"long",day:"2-digit",month:"long",year:"numeric"}).format(localDate(v)):String(v??"");
 const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");};
 function notify(m){const e=$("#app-message");e.textContent=m;e.hidden=false;setTimeout(()=>e.hidden=true,3500);}
 function loading(v){$("#loading-state").hidden=!v;}
@@ -23,8 +31,14 @@ function withTimeout(request,label,ms=15000){
 }
 function getCode(){return new URLSearchParams(location.search).get("c")?.trim().toLowerCase()||localStorage.getItem("quadrocong_codigo")||"";}
 function showEntry(){$("#entry-screen").hidden=false;$("#public-screen").hidden=true;loading(false);}
-function fieldType(i){return i.categoria==="campo"&&i.detalhes?.tipo_campo==="carrinho"?"carrinho":"campo";}
-function fieldSubcategory(i){const d=i.detalhes||{};return d.subcategoria==="testemunho_publico"||d.tipo_campo==="testemunho_publico"||fieldType(i)==="carrinho"?"testemunho_publico":"campo";}
+function fieldType(i){return i.categoria==="campo"&&String(i.detalhes?.tipo_campo||"").toLowerCase()==="carrinho"?"carrinho":"campo";}
+function normalizeSubcategory(value){return String(value??"").trim().toLocaleLowerCase("pt-BR").normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[\s-]+/g,"_");}
+function fieldSubcategory(i){
+ const d=i.detalhes||{},sub=normalizeSubcategory(d.subcategoria),type=normalizeSubcategory(d.tipo_campo);
+ if(sub==="testemunho_publico"||type==="testemunho_publico"||fieldType(i)==="carrinho")return "testemunho_publico";
+ // "consideracoes_campo", vazio e formatos legados pertencem à sub-aba padrão.
+ return "campo";
+}
 function fieldLabel(i,key){
  if(i.categoria==="campo"&&fieldType(i)==="carrinho"){
   const labels={dirigente:"Publicadores / Dupla",publicadores_dupla:"Publicadores / Dupla",local_saida:"Ponto / Local do Carrinho",ponto_carrinho:"Ponto / Local do Carrinho"};
@@ -46,10 +60,21 @@ function monthRange(offset=periodOffset,anchor=new Date()){
 }
 function currentRange(){return periodMode==="month"?monthRange():weekRange();}
 function shortDate(v){const d=localDate(v);return String(d.getDate()).padStart(2,"0")+"/"+String(d.getMonth()+1).padStart(2,"0");}
-function inCurrentWeek(i){const r=currentRange();return i.data_evento>=r.start&&i.data_evento<=r.end;}
+function itemISODate(i){return normalizeISODate(i?.data_evento);}
+function inCurrentWeek(i){const date=itemISODate(i),r=currentRange();return Boolean(date&&date>=r.start&&date<=r.end);}
+function isMidweekMechanical(i){
+ if(i?.categoria!=="designacoes_mecanicas")return false;
+ const date=itemISODate(i);
+ if(date){const d=localDate(date);if(d.getDay()===3)return true;}
+ const d=i.detalhes||{},text=[i.titulo,d.titulo,d.reuniao,d.tipo_reuniao,d.contexto,d.origem].filter(Boolean).map(v=>typeof v==="object"?JSON.stringify(v):String(v)).join(" ");
+ return /meio\s+de\s+semana/i.test(text);
+}
+function visibleInCategory(i,category){
+ return i.categoria===category&&(category!=="designacoes_mecanicas"||!isMidweekMechanical(i));
+}
 function filteredForCount(category,subKey=null){
  const q=$("#search-input").value.trim().toLocaleLowerCase("pt-BR");
- return items.filter(i=>i.categoria===category&&inCurrentWeek(i)&&(!subKey||fieldSubcategory(i)===subKey)&&cardText(i).toLocaleLowerCase("pt-BR").includes(q)).length;
+ return items.filter(i=>visibleInCategory(i,category)&&inCurrentWeek(i)&&(!subKey||fieldSubcategory(i)===subKey)&&cardText(i).toLocaleLowerCase("pt-BR").includes(q)).length;
 }
 function groupCount(group){if(group.id==="pregacao"){const enabled=congregation?.abas_ativas||{};return (enabled.campo===true?subCount("campo"):0)+((enabled.testemunho_publico===true||(enabled.testemunho_publico===undefined&&enabled.campo===true))?subCount("testemunho_publico"):0);}return group.categories.reduce((n,k)=>n+filteredForCount(k),0);}
 function subCount(key){if(["campo","carrinho","testemunho_publico"].includes(key))return filteredForCount("campo",key);return filteredForCount(key);}
@@ -69,29 +94,84 @@ function updateWeekNavigation(){
  $("#period-month").setAttribute("aria-pressed",String(periodMode==="month"));
  nav.classList.toggle("month-mode",periodMode==="month");
 }
-function seal(date,id){if(date===today())return '<span class="date-seal">HOJE</span>';const next=items.filter(x=>x.categoria===activeCategory&&x.data_evento>today()).sort((a,b)=>a.data_evento.localeCompare(b.data_evento))[0];if(next&&next.id===id)return '<span class="date-seal next">PRÓXIMO</span>';return "";}
-function firstMeetingValue(...values){
- for(const value of values){
-  if(Array.isArray(value)){const text=value.map(x=>typeof x==="object"&&x!==null?Object.values(x).filter(v=>v!==null&&v!==undefined&&typeof v!=="object").join(" "):String(x??"").trim()).filter(Boolean).join(" / ");if(text)return text;}
-  else if(value!==undefined&&value!==null&&typeof value==="object")continue;
-  else if(value!==undefined&&value!==null&&String(value).trim()!=="")return String(value).trim();
+function seal(date,id){date=normalizeISODate(date)||date;if(date===today())return '<span class="date-seal">HOJE</span>';const next=items.filter(x=>x.categoria===activeCategory&&x.data_evento>today()).sort((a,b)=>a.data_evento.localeCompare(b.data_evento))[0];if(next&&next.id===id)return '<span class="date-seal next">PRÓXIMO</span>';return "";}
+function meetingValue(value,preferredKeys=["nome","designado","titular","estudante","orador","dirigente","irmao","responsavel","valor","texto","name","label"]){
+ if(value===undefined||value===null)return "";
+ if(typeof value==="string"||typeof value==="number")return String(value).trim();
+ if(Array.isArray(value))return value.map(v=>meetingValue(v,preferredKeys)).filter(Boolean).join(" / ");
+ if(typeof value==="object"){
+  for(const key of preferredKeys)if(value[key]!==undefined&&value[key]!==null&&String(value[key]).trim()!==""){const found=meetingValue(value[key],preferredKeys);if(found)return found;}
+  const primitives=Object.values(value).filter(v=>typeof v==="string"||typeof v==="number").map(v=>String(v).trim()).filter(Boolean);
+  return primitives.join(" / ");
  }
  return "";
 }
+function firstMeetingValue(...values){for(const value of values){const text=meetingValue(value);if(text)return text;}return "";}
 function meetingParts(...values){
  for(const value of values){
-  if(Array.isArray(value)){const list=value.filter(x=>x&&typeof x==="object"&&!Array.isArray(x));if(list.length)return list;}
+  if(Array.isArray(value)){
+   const list=value.map((part,index)=>part&&typeof part==="object"&&!Array.isArray(part)?part:typeof part==="string"&&part.trim()?{numero:index+1,tema:part.trim()}:null).filter(Boolean);
+   if(list.length)return list;
+  }
   if(value&&typeof value==="object")return [value];
-  if(value!==undefined&&value!==null&&String(value).trim())return String(value).split(/\r?\n|\s*;\s*/).filter(Boolean).map((tema,idx)=>({numero:idx+1,tema}));
+  if(typeof value==="string"&&value.trim())return value.split(/\r?\n|\s*;\s*/).filter(Boolean).map((tema,idx)=>({numero:idx+1,tema}));
  }
  return [];
+}
+function isFinalCommentsPart(part){
+ const title=normalizeSubcategory(firstMeetingValue(part?.tema,part?.titulo,part?.parte,part?.nome_parte));
+ return title.includes("comentarios_finais")||title==="comentarios";
+}
+function indicatorFromDetails(details,key){
+ const direct=key==="entrada"?["indicador_entrada","entrada"]:["indicador_auditorio","auditorio","auditório"];
+ const raw=firstMeetingValue(...direct.map(k=>details[k]));
+ if(raw)return raw;
+ const source=details.indicadores;
+ if(Array.isArray(source)){
+  const found=source.find(entry=>{
+   const label=normalizeSubcategory(firstMeetingValue(entry?.tipo,entry?.indicador,entry?.funcao,entry?.cargo,entry?.label));
+   return label.includes(key==="entrada"?"entrada":"auditorio");
+  });
+  if(found)return firstMeetingValue(found.nome,found.designado,found.titular,found.estudante,found.responsavel,found.valor);
+  return "";
+ }
+ if(source&&typeof source==="object")return firstMeetingValue(source[key],source[key==="auditorio"?"auditório":"entrada"]);
+ if(typeof source==="string"){
+  const label=key==="entrada"?"entrada":"(?:auditorio|audit[oó]rio)";
+  const match=source.match(new RegExp(label+"\\\\s*[:=-]\\\\s*([^;|\\\\n]+)","i"));
+  return match?match[1].trim():"";
+ }
+ return "";
+}
+function normalizeMeetingItem(item){
+ const d={...(item.detalhes||{})};
+ d.presidente=firstMeetingValue(d.presidente);
+ d.oracao_inicial=firstMeetingValue(d.oracao_inicial,d.oracao);
+ d.oracao_final=firstMeetingValue(d.oracao_final,d.oracaoFinal);
+ d.leitura_biblica=firstMeetingValue(d.leitura_biblica,d.leituraBiblia);
+ d.video=firstMeetingValue(d.video,d.videos);
+ d.camera=firstMeetingValue(d.camera,d.cameras);
+ d.indicador_entrada=indicatorFromDetails(d,"entrada");
+ d.indicador_auditorio=indicatorFromDetails(d,"auditorio");
+ d.tesouros=meetingParts(d.tesouros);
+ d.ministerio=meetingParts(d.ministerio,d.faca_melhor);
+ d.vida_crista=meetingParts(d.vida_crista,d.vidaCrista);
+ const comments=[...d.vida_crista,...(Array.isArray(d.partes)?d.partes.filter(p=>p?.secao==="vida_crista"):[])].find(isFinalCommentsPart);
+ if(comments){
+  const duration=firstMeetingValue(comments.tempo,comments.duracao);
+  if(duration)d.comentarios_finais_duracao=duration;
+  d.vida_crista=d.vida_crista.filter(part=>!isFinalCommentsPart(part));
+ }
+ d.comentarios_finais_duracao=firstMeetingValue(d.comentarios_finais_duracao,d.comentarios_finais,"3").replace(/\s*min(?:utos?)?\.?$/i,"").trim()||"3";
+ d.canticos=firstMeetingValue(d.canticos);
+ return {...item,detalhes:d};
 }
 function renderMeetingPart(part,index){
  const title=firstMeetingValue(part.tema,part.titulo,part.parte,part.nome_parte);
  const number=firstMeetingValue(part.numero,String(index+1));
  const rawTime=firstMeetingValue(part.tempo,part.duracao);
  const time=rawTime?(/\bmin(?:utos?)?\b/i.test(rawTime)?rawTime:rawTime+" min"):"";
- const name=firstMeetingValue(part.nome,part.designado,part.titular),helper=firstMeetingValue(part.ajudante);
+ const name=firstMeetingValue(part.nome,part.designado,part.titular,part.estudante,part.orador,part.dirigente,part.irmao,part.responsavel),helper=firstMeetingValue(part.ajudante);
  return '<div class="s140-part"><span class="s140-number">'+esc(number)+'</span><span class="s140-part-title" title="'+esc(title)+'">'+esc(title||"Parte")+'</span><span class="s140-part-meta">'+(time?'<span class="s140-duration">'+esc(time)+'</span>':"")+(name?'<strong class="s140-assignee">'+esc(name)+'</strong>':"")+(helper?'<span class="s140-assignee-extra"> / '+esc(helper)+'</span>':"")+'</span></div>';
 }
 function normalizeMeetingItem(item){
@@ -150,7 +230,7 @@ function renderS140Card(i){
  const sections=[["tesouros","fa-gem","TESOUROS DA PALAVRA DE DEUS"],["ministerio","fa-wheat-awn","FAÇA SEU MELHOR NO MINISTÉRIO"],["vida_crista","sheep","NOSSA VIDA CRISTÃ"]];
  const assignee=v=>{const a=String(v||"A definir").split("/").map(x=>x.trim()).filter(Boolean);return a.length>1?'<strong class="s140-assignee">'+esc(a[0])+'</strong><span class="s140-assignee-extra"> / '+esc(a.slice(1).join(" / "))+'</span>':'<strong class="s140-assignee">'+esc(a[0]||"A definir")+'</strong>';};
  const parts=sections.map(([key,ic,label])=>{
-  const list=Array.isArray(d.partes)?d.partes.filter(x=>x.secao===key):[];
+  const list=Array.isArray(d.partes)?d.partes.filter(x=>x.secao===key&&!(key==="vida_crista"&&isFinalCommentsPart(x))):[];
   const direct=meetingParts(d[key]);
   const symbol=ic==="sheep"?"🐑":icon(ic);
   if(list.length||direct.length)return '<section class="s140-section s140-'+key+'"><h4><span>'+symbol+'</span>'+label+'</h4>'+(list.length?list.map((x,n)=>renderMeetingPart(x,n)).join(""):direct.map((x,n)=>renderMeetingPart(x,n)).join(""))+'</section>';
@@ -182,7 +262,7 @@ function renderCard(i){
 }
 function render(){
  const q=$("#search-input").value.trim().toLocaleLowerCase("pt-BR");
- const shown=items.filter(i=>i.categoria===activeCategory&&inCurrentWeek(i)&&
+ const shown=items.filter(i=>visibleInCategory(i,activeCategory)&&inCurrentWeek(i)&&
   (activeGroup!=="pregacao"||fieldSubcategory(i)===activeSubcategory)&&
   cardText(i).toLocaleLowerCase("pt-BR").includes(q));
  if(activeCategory!=="campo"){$("#program-list").innerHTML='<div class="program-grid">'+shown.map(renderCard).join("")+'</div>';}

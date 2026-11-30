@@ -47,7 +47,7 @@ function fieldLabel(i,key){
  const f=FIELDS[i.categoria].find(x=>x[0]===key);return f?f[1]:key;
 }
 function groupTitle(i){return fieldSubcategory(i)==="testemunho_publico"?"Testemunho Público":fieldType(i)==="carrinho"?"Testemunho Público — Carrinhos":"Arranjos de Campo";}
-function cardText(i){const d=i.detalhes||{};const p=[CATEGORIES[i.categoria],i.categoria==="campo"?groupTitle(i):"",dateText(i.data_evento),i.hora_evento?(i.categoria==="campo"&&fieldType(i)==="carrinho"?"Horário / Turno: ":"")+i.hora_evento:"",i.titulo];Object.entries(d).forEach(([k,v])=>{if(v&&k!=="tipo_campo"&&k!=="subcategoria")p.push(fieldLabel(i,k)+": "+(typeof v==="object"?JSON.stringify(v):v));});if(i.observacao)p.push(i.observacao);return p.filter(Boolean).join("\n");}
+function cardText(i){const d=i.detalhes||{};const p=[CATEGORIES[i.categoria],i.categoria==="campo"?groupTitle(i):"",dateText(i.data_evento),i.hora_evento?(i.categoria==="campo"&&fieldType(i)==="carrinho"?"Horário / Turno: ":"")+i.hora_evento:"",i.titulo];Object.entries(d).forEach(([k,v])=>{if(v&&k!=="tipo_campo"&&k!=="subcategoria"&&k!=="direcao"&&k!=="sentido")p.push(fieldLabel(i,k)+": "+(typeof v==="object"?JSON.stringify(v):v));});if(i.observacao)p.push(i.observacao);return p.filter(Boolean).join("\n");}
 function isoDate(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
 function weekRange(offset=periodOffset,anchor=new Date()){
  const start=new Date(anchor.getFullYear(),anchor.getMonth(),anchor.getDate()),day=(start.getDay()+6)%7;

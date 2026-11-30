@@ -1,4 +1,4 @@
-import "./app.js?v=etapa2-calendario-acordeao-20261130-r3";
+import "./app.js?v=etapa2-ux-menu-salvamento-20261130-r2";
 const $=s=>document.querySelector(s), app=()=>window.QuadroCong;
 let adminPin="",adminCode="",importerReady=false,publishers=[],fieldGroups=[],fieldTimeRows=[],fieldGeneration=[];
 const esc=v=>app().escapeHtml(v);
@@ -176,4 +176,4 @@ $("#add-special-week").addEventListener("click",()=>{const c=app().config||{};c.
 $("#saved-special-weeks").addEventListener("click",e=>{const b=e.target.closest("[data-remove-saved-special]");if(b){const c=app().config||{};c.semanas_especiais=readSavedSpecialWeeksFromDOM().filter((_,i)=>i!==Number(b.dataset.removeSavedSpecial));app().config=c;renderSavedSpecialWeeks();}});
 document.querySelectorAll("[data-people-tab]").forEach(b=>b.addEventListener("click",()=>{const groups=b.dataset.peopleTab==="grupos";document.querySelectorAll("[data-people-tab]").forEach(x=>x.classList.toggle("active",x===b));["#new-publisher","#publisher-privacy-note","#publisher-form",".publisher-batch",".publisher-toolbar","#publisher-list"].forEach(sel=>{const el=$(sel);if(el)el.hidden=groups;});const groupSection=$(".field-groups-admin");if(groupSection)groupSection.hidden=!groups;}));
 $("#save-field-generation").addEventListener("click",saveFieldGeneration);
-window.QuadroCongAdmin={isAuthenticated,showSection,getCredentials:()=>({codigo:adminCode,pin:adminPin})};
+window.QuadroCongAdmin={isAuthenticated,showSection,feedback,getCredentials:()=>({codigo:adminCode,pin:adminPin})};

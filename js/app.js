@@ -377,16 +377,24 @@ function applyFontScale(v){const a=[16,18,20,22],n=a.reduce((b,x)=>Math.abs(x-Nu
 let savedFontScale=16;try{savedFontScale=Number(localStorage.getItem(FONT_SCALE_KEY))||16;if(savedFontScale<16)savedFontScale=Math.round(16*savedFontScale);}catch(_){}applyFontScale(savedFontScale);
 $("#font-decrease").addEventListener("click",()=>applyFontScale(Math.max(16,Number(document.documentElement.dataset.fontSize||16)-2)));
 $("#font-increase").addEventListener("click",()=>applyFontScale(Math.min(22,Number(document.documentElement.dataset.fontSize||16)+2)));
-const settingsToggle=$("#settings-toggle"),settingsPopover=$("#settings-popover");
-function closeSettings(){settingsPopover.hidden=true;settingsToggle.setAttribute("aria-expanded","false");}
-settingsToggle.addEventListener("click",e=>{e.stopPropagation();const opening=settingsPopover.hidden;settingsPopover.hidden=!opening;settingsToggle.setAttribute("aria-expanded",String(opening));});
+const settingsToggle=$("#settings-toggle"),settingsPopover=$("#settings-popover"),adminDialog=$("#admin-dialog");
+function closeSettings(){settingsPopover.hidden=true;settingsPopover.style.pointerEvents="none";settingsToggle.setAttribute("aria-expanded","false");}
+function openSettings(){settingsPopover.hidden=false;settingsPopover.style.pointerEvents="auto";settingsToggle.setAttribute("aria-expanded","true");}
+function closeAdminDialog(){if(adminDialog.open)adminDialog.close();else resetAdminDialogState();}
+function resetAdminDialogState(){adminDialog.hidden=true;adminDialog.setAttribute("aria-hidden","true");adminDialog.classList.remove("is-open");adminDialog.style.pointerEvents="none";closeSettings();}
+function openAdminDialog(section="programacao"){window.QuadroCongRequestedSection=section;closeSettings();adminDialog.hidden=false;adminDialog.setAttribute("aria-hidden","false");adminDialog.classList.add("is-open");adminDialog.style.pointerEvents="auto";$("#admin-code").value=getCode();if(!adminDialog.open)adminDialog.showModal();}
+function setEditorMenuState(authenticated){$("#open-admin").hidden=Boolean(authenticated);$("#editor-shortcuts").hidden=!authenticated;$("#menu-admin-logout").hidden=!authenticated;}
+settingsToggle.addEventListener("click",e=>{e.stopPropagation();if(settingsPopover.hidden)openSettings();else closeSettings();});
 settingsPopover.addEventListener("click",e=>e.stopPropagation());
 document.addEventListener("pointerdown",e=>{if(!settingsPopover.hidden&&!e.target.closest(".settings-wrap"))closeSettings();});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!settingsPopover.hidden)closeSettings();});
-function openAdminDialog(section="programacao"){window.QuadroCongRequestedSection=section;closeSettings();$("#admin-code").value=getCode();$("#admin-dialog").showModal();} $("#open-admin").addEventListener("click",openAdminDialog); $("#open-congregation-settings").addEventListener("click",()=>{closeSettings();if(window.QuadroCongAdmin?.isAuthenticated?.())window.QuadroCongAdmin.showSection("configuracoes");else openAdminDialog("configuracoes");});
-$("#code-form").addEventListener("submit",e=>{e.preventDefault();const c=$("#congregation-code").value.trim().toLowerCase();if(c){const url=new URL(location.href);url.searchParams.set("c",c);history.replaceState({},"",url);openCongregation(c);}});
-
-$("#close-admin").addEventListener("click",()=>$("#admin-dialog").close());
-window.QuadroCong={get supabase(){return supabase;},get congregation(){return congregation;},get items(){return items;},get config(){return congregationConfig;},set config(v){congregationConfig=v||{};},get publicadores(){return publicadores;},set publicadores(v){publicadores=Array.isArray(v)?v:[];},categories:CATEGORIES,fields:FIELDS,get activeCategory(){return activeCategory;},set activeCategory(v){activeCategory=v;},get activeGroup(){return activeGroup;},reload:loadItems,reloadFieldGroups:loadFieldGroups,render,renderTabs,notify,escapeHtml:esc,dateText,openCongregation,get fieldGroups(){return fieldGroups;}};
+$("#open-admin").addEventListener("click",()=>openAdminDialog("programacao"));
+$("#editor-shortcuts").addEventListener("click",e=>{const b=e.target.closest("[data-admin-shortcut]");if(b)openAdminDialog(b.dataset.adminShortcut);});
+$("#menu-admin-logout").addEventListener("click",()=>$("#admin-logout").click());
+$("#close-admin").addEventListener("click",closeAdminDialog);
+adminDialog.addEventListener("click",e=>{if(e.target===adminDialog)closeAdminDialog();});
+adminDialog.addEventListener("close",resetAdminDialogState);
+$("#open-congregation-settings").addEventListener("click",()=>{closeSettings();openAdminDialog("configuracoes");});
+window.QuadroCong={get supabase(){return supabase;},get congregation(){return congregation;},get items(){return items;},get config(){return congregationConfig;},set config(v){congregationConfig=v||{};},get publicadores(){return publicadores;},set publicadores(v){publicadores=Array.isArray(v)?v:[];},categories:CATEGORIES,fields:FIELDS,get activeCategory(){return activeCategory;},set activeCategory(v){activeCategory=v;},get activeGroup(){return activeGroup;},reload:loadItems,reloadFieldGroups:loadFieldGroups,render,renderTabs,notify,escapeHtml:esc,dateText,openCongregation,openAdminDialog,closeAdminDialog,setEditorMenuState,get fieldGroups(){return fieldGroups;}};
 if(window.__quadroCongBootTimer)clearTimeout(window.__quadroCongBootTimer);
 const code=new URLSearchParams(location.search).get("c")?.trim().toLowerCase();if(code){$("#congregation-code").value=code;openCongregation(code);}else showEntry();

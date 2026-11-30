@@ -14,8 +14,30 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-  <script type="module" src="js/app.js?v=3ea5429"></script>
-  <script type="module" src="js/admin.js?v=3ea5429"></script>
+  <script>
+    window.__quadroCongBootTimer = window.setTimeout(() => {
+      if (window.QuadroCong) return;
+      const loading = document.getElementById("loading-state");
+      const message = document.getElementById("app-message");
+      if (loading) loading.hidden = true;
+      if (message) {
+        message.hidden = false;
+        message.textContent = "O aplicativo não conseguiu iniciar. Atualize a página; se o problema continuar, verifique o carregamento dos arquivos JavaScript.";
+      }
+    }, 12000);
+    window.addEventListener("error", (event) => {
+      if (!(event.target instanceof HTMLScriptElement) || event.target.type !== "module") return;
+      const loading = document.getElementById("loading-state");
+      const message = document.getElementById("app-message");
+      if (loading) loading.hidden = true;
+      if (message) {
+        message.hidden = false;
+        message.textContent = "Falha ao carregar o módulo principal do QuadroCong. Confira sua conexão e atualize a página.";
+      }
+    }, true);
+  </script>
+  <!-- admin.js importa app.js; manter um único ponto de entrada evita executar o app duas vezes. -->
+  <script type="module" src="js/admin.js?v=8b272b1"></script>
 </head>
 <body>
   <div class="app-shell">

@@ -542,3 +542,7 @@ input,select,textarea{border-color:#d7e2e7;border-radius:11px}
 .rule-fixed-tag{display:inline-flex;align-items:center;padding:4px 7px;border-radius:20px;background:#edf4ee;color:#426b4d;font-size:.62rem;font-weight:800;white-space:nowrap}
 .generated-field-head{flex-wrap:wrap}.generated-field-head strong{flex:1 1 70%}
 @media(max-width:767px){.monthly-rule-row,.saved-special-row{grid-template-columns:1fr 1fr}.monthly-rule-row .rule-wide,.saved-special-row .rule-wide{grid-column:1/-1}.holiday-edit{grid-template-columns:1fr 1fr}.holiday-edit button{grid-column:1/-1}.admin-inline-slot>.form-stack,.admin-new-slot>.form-stack{padding:11px}.field-special-weeks .special-week-row{grid-template-columns:1fr}}
+
+/* Campos adicionais da semana especial: data, tipo, horário, local e observação. */
+.field-special-weeks .special-week-row{grid-template-columns:minmax(150px,.8fr) repeat(2,minmax(0,1fr));align-items:center}.field-special-weeks .special-week-row>input{width:100%;min-width:0}.field-special-weeks .special-week-row>label{display:grid;gap:4px;font-size:.68rem;font-weight:700;color:var(--muted)}
+@media(max-width:767px){.field-special-weeks .special-week-row{grid-template-columns:1fr}.field-special-weeks .special-week-row>input{width:100%}}

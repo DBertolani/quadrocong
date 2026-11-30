@@ -343,7 +343,7 @@ function renderTabs(){
   $("#category-tabs").querySelectorAll("[data-subcategory]").forEach(b=>b.addEventListener("click",()=>{activeSubcategory=b.dataset.subcategory;if(activeGroup==="fim"){activeCategory=activeSubcategory;if(activeCategory==="fim_de_semana")activeDirectionFilter="vem";}renderTabs();render();}));
   $("#category-tabs").querySelectorAll("[data-direction-filter]").forEach(b=>b.addEventListener("click",()=>{activeDirectionFilter=b.dataset.directionFilter;renderTabs();render();}));
 }
-async function loadFieldGroups(){try{const r=await withTimeout(supabase.rpc("quadrocong_obter_grupos_campo",{p_codigo_acesso:congregation.codigo_acesso}),"A consulta dos grupos de campo");if(!r.error)fieldGroups=Array.isArray(r.data)?r.data:[];}catch(e){console.warn("Grupos de campo indisponíveis.",e);fieldGroups=[];}}
+async function loadFieldGroups(){try{const r=await withTimeout(supabase.rpc("quadrocong_obter_grupos_campo",{p_codigo_acesso:congregation.codigo_acesso}),"A consulta dos grupos de campo");if(!r.error)fieldGroups=Array.isArray(r.data)?r.data:[];}catch(e){console.warn("Grupos de campo indisponíveis.",e);fieldGroups=[];}if(congregation){renderTabs();render();}}
 async function loadItems(){const r=await withTimeout(supabase.rpc("quadrocong_listar_itens",{p_codigo:congregation.codigo_acesso,p_categoria:null}),"A consulta dos itens");if(r.error)throw r.error;items=dedupeMeetingItems(r.data||[]);renderTabs();render();}
 async function openCongregation(code){
  if(!supabase){showEntry();notify("Configure URL e chave anon do Supabase em js/config.js.");return;}

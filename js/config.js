@@ -10,10 +10,10 @@ export const APP_CONFIG = Object.freeze({
   nome: "QuadroCong",
   versao: "1.0.0",
   categorias: {
-    campo: "Campo",
-    reuniao_meio_semana: "Reunião Meio de Semana",
-    fim_de_semana: "Fim de Semana",
+    campo: "Pregação",
+    reuniao_meio_semana: "MWB",
+    fim_de_semana: "Discursos",
     designacoes_mecanicas: "Partes Mecânicas",
-    escalas: "Escalas Gerais"
+    escalas: "Geral"
   }
 });

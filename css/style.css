@@ -516,3 +516,7 @@ input,select,textarea{border-color:#d7e2e7;border-radius:11px}
  .field-group-admin-row{align-items:flex-start}
  .field-group-admin-row>div:last-child{flex-direction:column}
 }
+
+/* Ajustes administrativos Etapa 2; cards públicos preservados. */
+@media(min-width:768px){#admin-dialog.modal{width:min(780px,calc(100% - 32px));max-width:780px}}
+.admin-list-filter{display:flex;align-items:end;gap:9px;flex-wrap:wrap;margin:10px 0}.admin-list-filter label{display:grid;gap:4px;font-size:.72rem;font-weight:750;color:var(--muted)}.admin-list-filter input{min-width:165px}

@@ -25,9 +25,24 @@ function normalize(raw){
 function showRows(a){rows=a.filter(x=>x&&Object.values(x).some(v=>String(v??"").trim())).map(x=>({...x,detalhes:{...(x.detalhes||{})}}));render();}
 function render(){
  $("#import-preview").hidden=!rows.length;$("#preview-count").textContent=rows.length+" registro(s) para revisar. Edite os campos antes de publicar.";
- $("#preview-cards").innerHTML=rows.map((r,i)=>'<article class="preview-card" data-row="'+i+'"><div class="preview-card-head"><span>Registro '+(i+1)+'</span><button class="remove-preview" type="button" data-remove="'+i+'">Remover</button></div>'+cols().map(([k,label])=>{const v=k==="data_evento"?r.data_evento:k==="hora_evento"?r.hora_evento:k==="titulo"?r.titulo:k==="observacao"?r.observacao:r.detalhes[k]||"";return '<label class="preview-field '+(["titulo","observacao"].includes(k)?"full":"")+'">'+esc(label)+'<input data-key="'+k+'" value="'+esc(v)+'" '+(k==="data_evento"?'type="date" required':'type="text"')+'></label>';}).join("")+'</article>').join("");
+ $("#preview-cards").innerHTML=rows.map((r,i)=>{
+  const isS140=cat()==="reuniao_meio_semana"&&Array.isArray(r.detalhes?.partes);
+  const base=cols().map(([k,label])=>{const v=k==="data_evento"?r.data_evento:k==="hora_evento"?r.hora_evento:k==="titulo"?r.titulo:k==="observacao"?r.observacao:r.detalhes[k]||"";return '<label class="preview-field '+(["titulo","observacao"].includes(k)?"full":"")+'">'+esc(label)+'<input data-key="'+k+'" value="'+esc(v)+'" '+(k==="data_evento"?'type="date" required':'type="text"')+'></label>';}).join("");
+  if(!isS140)return '<article class="preview-card" data-row="'+i+'"><div class="preview-card-head"><span>Registro '+(i+1)+'</span><button class="remove-preview" type="button" data-remove="'+i+'">Remover</button></div>'+base+'</article>';
+  const extra=[["leitura_biblica","Leitura bíblica"],["video","Vídeo"],["camera","Câmera"],["indicador_entrada","Indicador Entrada"],["indicador_auditorio","Indicador Auditório"],["cantico_inicial","Cântico inicial"],["oracao_inicial","Oração inicial"],["cantico_meio","Cântico intermediário"],["cantico_final","Cântico final"],["oracao_final","Oração final"],["comentarios_finais_duracao","Duração dos comentários finais"],["estudo_biblico_dirigente","Estudo bíblico — Dirigente"],["estudo_biblico_leitor","Estudo bíblico — Leitor"]];
+  const extraHtml='<div class="preview-subhead">Cabeçalho e apoio técnico</div>'+extra.map(([k,label])=>'<label class="preview-field">'+esc(label)+'<input data-detail-key="'+k+'" value="'+esc(r.detalhes[k]||"")+'"></label>').join("");
+  const partsHtml='<div class="preview-subhead full">Partes numeradas da reunião</div>'+r.detalhes.partes.map((p,j)=>'<div class="preview-part"><strong>Parte '+p.numero+'</strong><label class="preview-field">Seção<input data-part-index="'+j+'" data-part-key="secao" value="'+esc(p.secao||"")+'"></label><label class="preview-field full">Tema / título<input data-part-index="'+j+'" data-part-key="titulo" value="'+esc(p.titulo||"")+'"></label><label class="preview-field">Duração (min.)<input type="number" min="0" data-part-index="'+j+'" data-part-key="duracao" value="'+esc(p.duracao??"")+'"></label><label class="preview-field">Designado / dupla<input data-part-index="'+j+'" data-part-key="designado" value="'+esc(p.designado||"")+'"></label></div>').join("");
+  return '<article class="preview-card s140-preview" data-row="'+i+'"><div class="preview-card-head"><span>Reunião '+(i+1)+' — S-140</span><button class="remove-preview" type="button" data-remove="'+i+'">Remover</button></div>'+base+extraHtml+partsHtml+'</article>';
+ }).join("");
 }
-function collect(){return [...$("#preview-cards").querySelectorAll(".preview-card")].map(card=>{const d={},r={data_evento:"",hora_evento:"",titulo:"",observacao:"",detalhes:d};card.querySelectorAll("[data-key]").forEach(el=>{const k=el.dataset.key;if(["data_evento","hora_evento","titulo","observacao"].includes(k))r[k]=el.value.trim();else if(el.value.trim())d[k]=el.value.trim();});return r;});}
+function collect(){return [...$("#preview-cards").querySelectorAll(".preview-card")].map(card=>{
+ const d={},r={data_evento:"",hora_evento:"",titulo:"",observacao:"",detalhes:d};
+ card.querySelectorAll("[data-key]").forEach(el=>{const k=el.dataset.key;if(["data_evento","hora_evento","titulo","observacao"].includes(k))r[k]=el.value.trim();else if(el.value.trim())d[k]=el.value.trim();});
+ card.querySelectorAll("[data-detail-key]").forEach(el=>{if(el.value.trim())d[el.dataset.detailKey]=el.value.trim();});
+ const parts={};card.querySelectorAll("[data-part-index]").forEach(el=>{const i=Number(el.dataset.partIndex);parts[i]??={...rows[Number(card.dataset.row)]?.detalhes?.partes?.[i]};const key=el.dataset.partKey;parts[i][key]=key==="duracao"?(Number(el.value)||0):el.value.trim();});
+ if(Object.keys(parts).length)d.partes=Object.keys(parts).sort((a,b)=>Number(a)-Number(b)).map(k=>parts[k]);
+ return r;
+ });}
 function fail(msg){$("#import-error").textContent=msg;$("#import-error").hidden=false;}
 function statusBox(message,kind="info",raw=null){
  const box=$("#importerStatusBox");if(!box)return;

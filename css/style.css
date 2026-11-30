@@ -403,3 +403,48 @@ input,select,textarea{border-color:#d7e2e7;border-radius:11px}
  .speech-theme{font-size:1rem!important}
  .speech-detail{font-size:.78rem}
 }
+
+
+/* Etapa 1 — compactação mobile do cabeçalho e controles de período.
+   Mantém intactas as cores e a estrutura dos cards S-140 já validados. */
+@media(max-width:640px){
+ .app-shell{padding-left:8px;padding-right:8px}
+ .topbar{height:42px;min-height:42px;padding:3px 0;gap:6px}
+ .brand{font-size:1rem;gap:6px}
+ .brand-mark{width:26px;height:26px;font-size:.75rem}
+ .accessibility-controls{gap:3px}
+ .accessibility-controls button{min-width:29px;height:28px;min-height:28px;padding:0;font-size:.75rem;border-radius:7px}
+ .lock-button{width:29px;height:29px;min-width:29px}
+ main{padding:5px 0 10px}
+ .congregation-heading{margin:1px 0 5px;gap:5px;align-items:center}
+ .congregation-heading>div{min-width:0}
+ .congregation-heading .eyebrow{font-size:.48rem;line-height:1.1;margin:0 0 1px;letter-spacing:.8px}
+ .congregation-heading h1{font-size:1.08rem;line-height:1.12;letter-spacing:-.35px;margin:0}
+ .congregation-heading .muted{font-size:.58rem;line-height:1.15;margin:1px 0 0}
+ .live-indicator{font-size:.48rem;line-height:1;padding:4px 6px}
+ .live-indicator span{width:6px;height:6px;margin-right:3px}
+ .toolbar{padding:4px 7px;margin:0 0 5px;border-radius:9px}
+ .search-box{min-height:27px;gap:6px;padding:0 4px}
+ .search-box input{font-size:.68rem;line-height:1.15;padding:3px 0;min-height:25px}
+ .category-tabs{padding-top:2px}
+ .main-tabs{gap:4px;padding:0 0 2px}
+ .main-tab{padding:5px 7px;font-size:.55rem;line-height:1.1;border-radius:7px}
+ .tab-count{min-width:13px;height:13px;font-size:.46rem;margin-left:2px;padding:0 2px}
+ .sub-tabs{gap:4px;padding-top:4px;margin-top:1px}
+ .sub-tab{padding:4px 7px;font-size:.55rem;line-height:1.1;border-radius:7px}
+ .week-navigation{min-height:0;gap:4px;padding:4px 5px;margin:0 0 6px;border-radius:8px}
+ .week-navigation-range,.week-navigation-actions{gap:4px;min-width:0}
+ .week-navigation-range{flex:1}
+ .week-arrow{width:29px;height:29px;flex:0 0 29px;font-size:.62rem;border-radius:7px}
+ .week-label-wrap{gap:3px;min-width:0;flex-wrap:nowrap}
+ .week-label-wrap strong{font-size:.7rem;line-height:1.1;font-weight:800}
+ .week-current{font-size:.44rem;line-height:1;padding:3px 4px;letter-spacing:0}
+ .week-navigation-actions{flex:0 0 auto}
+ .week-navigation-actions button,
+ .week-navigation-actions .period-mode button{height:29px;min-height:29px;display:inline-flex;align-items:center;justify-content:center;padding:0 7px;font-size:.7rem;line-height:1;font-weight:800}
+ .period-mode{height:33px;align-items:center;padding:2px;gap:2px}
+ .week-navigation-actions #week-today{height:29px;min-height:29px;padding:0 7px}
+}
+.mechanical-seat-icon{display:inline-block;width:1em;height:1em;flex:0 0 1em;vertical-align:-.12em;color:inherit}
+.mechanical-item>.mechanical-seat-icon{color:#527b87;flex:0 0 1em}
+.s140-tech-chip>.mechanical-seat-icon{color:#315e4b}

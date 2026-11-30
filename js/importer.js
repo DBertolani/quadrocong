@@ -1,4 +1,4 @@
-import "./app.js?v=etapa2-ux-menu-salvamento-20261130-r2";
+import "./app.js?v=etapa2-ux-menu-salvamento-20261130-r3";
 import { GOOGLE_CLIENT_ID } from "./config.js";
 const $=s=>document.querySelector(s);
 let deps=null,rows=[],busy=false,googleAccessToken="",googleTokenExpiresAt=0,googleTokenClient=null;

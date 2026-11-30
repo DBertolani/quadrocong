@@ -24,7 +24,7 @@ function withTimeout(request,label,ms=15000){
 function getCode(){return new URLSearchParams(location.search).get("c")?.trim().toLowerCase()||localStorage.getItem("quadrocong_codigo")||"";}
 function showEntry(){$("#entry-screen").hidden=false;$("#public-screen").hidden=true;loading(false);}
 function fieldType(i){return i.categoria==="campo"&&i.detalhes?.tipo_campo==="carrinho"?"carrinho":"campo";}
-function fieldSubcategory(i){const d=i.detalhes||{};return d.subcategoria==="testemunho_publico"||d.tipo_campo==="testemunho_publico"?"testemunho_publico":fieldType(i);}
+function fieldSubcategory(i){const d=i.detalhes||{};return d.subcategoria==="testemunho_publico"||d.tipo_campo==="testemunho_publico"||fieldType(i)==="carrinho"?"testemunho_publico":"campo";}
 function fieldLabel(i,key){
  if(i.categoria==="campo"&&fieldType(i)==="carrinho"){
   const labels={dirigente:"Publicadores / Dupla",publicadores_dupla:"Publicadores / Dupla",local_saida:"Ponto / Local do Carrinho",ponto_carrinho:"Ponto / Local do Carrinho"};
@@ -51,7 +51,7 @@ function filteredForCount(category,subKey=null){
  const q=$("#search-input").value.trim().toLocaleLowerCase("pt-BR");
  return items.filter(i=>i.categoria===category&&inCurrentWeek(i)&&(!subKey||fieldSubcategory(i)===subKey)&&cardText(i).toLocaleLowerCase("pt-BR").includes(q)).length;
 }
-function groupCount(group){if(group.id==="pregacao"){const enabled=congregation?.abas_ativas||{};return (enabled.campo===true?subCount("campo"):0)+((enabled.testemunho_publico===true||(enabled.testemunho_publico===undefined&&enabled.campo===true))?subCount("testemunho_publico"):0)+(enabled.campo===true?subCount("carrinho"):0);}return group.categories.reduce((n,k)=>n+filteredForCount(k),0);}
+function groupCount(group){if(group.id==="pregacao"){const enabled=congregation?.abas_ativas||{};return (enabled.campo===true?subCount("campo"):0)+((enabled.testemunho_publico===true||(enabled.testemunho_publico===undefined&&enabled.campo===true))?subCount("testemunho_publico"):0);}return group.categories.reduce((n,k)=>n+filteredForCount(k),0);}
 function subCount(key){if(["campo","carrinho","testemunho_publico"].includes(key))return filteredForCount("campo",key);return filteredForCount(key);}
 function updateWeekNavigation(){
  const nav=$("#week-navigation");if(!nav)return;
@@ -184,9 +184,9 @@ function render(){
   cardText(i).toLocaleLowerCase("pt-BR").includes(q));
  if(activeCategory!=="campo"){$("#program-list").innerHTML='<div class="program-grid">'+shown.map(renderCard).join("")+'</div>';}
  else {
-  const regular=shown.filter(i=>fieldSubcategory(i)==="campo"),witness=shown.filter(i=>fieldSubcategory(i)==="testemunho_publico"),carts=shown.filter(i=>fieldSubcategory(i)==="carrinho"),both=[regular,witness,carts].filter(x=>x.length).length>1;
+  const regular=shown.filter(i=>fieldSubcategory(i)==="campo"),witness=shown.filter(i=>fieldSubcategory(i)==="testemunho_publico"),both=regular.length>0&&witness.length>0;
   const section=(title,icon,list)=>list.length?'<section class="field-group"><h2 class="field-group-title"><i class="fa-solid '+icon+'"></i>'+title+'</h2><div class="program-grid">'+list.map(renderCard).join("")+'</div></section>':"";
-  $("#program-list").innerHTML='<div class="field-groups '+(both?'two-groups':'single-group')+'">'+section("Considerações de Campo","fa-person-walking",regular)+section("Testemunho Público","fa-bullhorn",witness)+section("Testemunho Público — Carrinhos","fa-cart-shopping",carts)+'</div>';
+  $("#program-list").innerHTML='<div class="field-groups '+(both?'two-groups':'single-group')+'">'+section("Considerações de Campo","fa-person-walking",regular)+section("Testemunho Público","fa-bullhorn",witness)+'</div>';
  }
  $("#empty-state").hidden=shown.length>0;updateWeekNavigation();
 }
@@ -194,14 +194,14 @@ function renderTabs(){
  const enabled=congregation.abas_ativas||{};
  const groups=[
   {id:"mwb",label:"MWB",categories:["reuniao_meio_semana"]},
-  {id:"pregacao",label:"PREGAÇÃO",categories:(enabled.campo===true||enabled.testemunho_publico===true)?["campo"]:[],sub:[["campo","Considerações de Campo"],["testemunho_publico","Testemunho Público"],["carrinho","Testemunho Público — Carrinhos"]]},
+  {id:"pregacao",label:"PREGAÇÃO",categories:(enabled.campo===true||enabled.testemunho_publico===true)?["campo"]:[],sub:[["campo","Considerações de Campo"],["testemunho_publico","Testemunho Público"]]},
   {id:"fim",label:"FIM DE SEMANA",categories:["fim_de_semana","designacoes_mecanicas"],sub:[["fim_de_semana","Discursos"],["designacoes_mecanicas","Partes Mecânicas"]]},
   {id:"geral",label:"GERAL",categories:["escalas"]}
  ].map(g=>({...g,categories:g.id==="pregacao"?g.categories:g.categories.filter(k=>enabled[k]===true)})).filter(g=>g.categories.length);
  if(!groups.some(g=>g.id===activeGroup))activeGroup=groups[0]?.id||null;
  const current=groups.find(g=>g.id===activeGroup);
  if(current){
-  if(activeGroup==="pregacao"){activeCategory="campo";const allowed=current.sub.filter(([key])=>key==="campo"?enabled.campo===true:key==="testemunho_publico"?(enabled.testemunho_publico===true||(enabled.testemunho_publico===undefined&&enabled.campo===true)):enabled.campo===true).map(([key])=>key);if(!allowed.includes(activeSubcategory))activeSubcategory=allowed[0];}
+  if(activeGroup==="pregacao"){activeCategory="campo";const allowed=current.sub.filter(([key])=>key==="campo"?enabled.campo===true:(enabled.testemunho_publico===true||(enabled.testemunho_publico===undefined&&enabled.campo===true))).map(([key])=>key);if(!allowed.includes(activeSubcategory))activeSubcategory=allowed[0];}
   else if(activeGroup==="fim"){
    const allowed=current.categories;
    if(!allowed.includes(activeCategory))activeCategory=allowed[0];

@@ -256,10 +256,10 @@ begin
  select c.* into v from quadrocong.congregacoes as c
  where c.codigo_acesso=lower(trim(p_codigo)) and c.ativo=true limit 1;
  if not found or p_pin is null or v.pin_hash<>crypt(p_pin,v.pin_hash) then raise exception 'Código ou PIN inválido.' using errcode='28000'; end if;
- if p_categoria not in ('campo','reuniao_meio_semana','fim_de_semana','designacoes_mecanicas','escalas') then raise exception 'Categoria inválida.'; end if;
- if jsonb_typeof(p_itens)<>'array' then raise exception 'A lista de itens precisa ser um array JSON.'; end if;
+ if p_categoria is null or p_categoria not in ('campo','reuniao_meio_semana','fim_de_semana','designacoes_mecanicas','escalas') then raise exception 'Categoria inválida.'; end if;
+ if p_itens is null or jsonb_typeof(p_itens)<>'array' then raise exception 'A lista de itens precisa ser um array JSON.'; end if;
  if jsonb_array_length(p_itens)=0 then raise exception 'A lista de itens está vazia.'; end if;
- if exists(select 1 from jsonb_array_elements(p_itens) as item where nullif(item->>'data_evento','') is null or (item->>'data_evento') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$') then raise exception 'Todos os itens precisam conter data válida no formato AAAA-MM-DD.'; end if;
+ if exists(select 1 from jsonb_array_elements(p_itens) as x(item) where nullif(x.item->>'data_evento','') is null or (x.item->>'data_evento') !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$') then raise exception 'Todos os itens precisam conter data válida no formato AAAA-MM-DD.'; end if;
  for x in select value as item from jsonb_array_elements(p_itens)
  loop
   v_item:=x.item;v_data:=(v_item->>'data_evento')::date;v_hora:=nullif(trim(v_item->>'hora_evento'),'');v_tipo:=coalesce(nullif(trim(v_item->'detalhes'->>'tipo_campo'),''),'');

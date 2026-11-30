@@ -649,7 +649,7 @@ async function readGoogleSheet(url){
   const hashParams=new URLSearchParams(parsed.hash.startsWith("#")?parsed.hash.slice(1):parsed.hash);
   const gid=parsed.searchParams.get("gid")??hashParams.get("gid");
   const published=publishedId||parts.includes("pub")||parts.includes("pubhtml");
-  const output=(parsed.searchParams.get("output")||"").toLowerCase(),format=output==="csv"?"csv":"xlsx";
+  const output=(parsed.searchParams.get("output")||"").toLowerCase(),format=output==="csv"?"csv":output==="xlsx"?"xlsx":(!published&&gid!==null?"csv":"xlsx");
   const basePath=published?(publishedId?"/spreadsheets/d/e/"+encodeURIComponent(id)+"/pub":"/spreadsheets/d/"+encodeURIComponent(id)+"/pub"):"/spreadsheets/d/"+encodeURIComponent(id)+"/export";
   const endpoint=new URL("https://docs.google.com"+basePath);
   endpoint.searchParams.set(published?"output":"format",format);

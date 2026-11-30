@@ -241,7 +241,7 @@ function renderPublicWitnessCard(i){
 }
 function speechDirection(i){
  const d=i.detalhes||{},raw=normalizeSubcategory(firstMeetingValue(i.direcao,d.direcao,i.sentido,d.sentido));
- return /^(vai|fora|saida|envia|externo)$/.test(raw)?"vai":"vem";
+ return /^(vai|fora|saida|envia|externo)(_|$)/.test(raw)?"vai":"vem";
 }
 function isLocalSpecialEvent(i){
  const d=i.detalhes||{},raw=firstMeetingValue(d.evento_especial,i.titulo,d.titulo);

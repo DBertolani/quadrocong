@@ -377,7 +377,7 @@ settingsToggle.addEventListener("click",e=>{e.stopPropagation();const opening=se
 settingsPopover.addEventListener("click",e=>e.stopPropagation());
 document.addEventListener("pointerdown",e=>{if(!settingsPopover.hidden&&!e.target.closest(".settings-wrap"))closeSettings();});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!settingsPopover.hidden)closeSettings();});
-function openAdminDialog(){closeSettings();$("#admin-code").value=getCode();$("#admin-dialog").showModal();} $("#open-admin").addEventListener("click",openAdminDialog); $("#open-congregation-settings").addEventListener("click",()=>{closeSettings();if(window.QuadroCongAdmin?.isAuthenticated?.())window.QuadroCongAdmin.showSection("configuracoes");else openAdminDialog();});
+function openAdminDialog(section="programacao"){window.QuadroCongRequestedSection=section;closeSettings();$("#admin-code").value=getCode();$("#admin-dialog").showModal();} $("#open-admin").addEventListener("click",openAdminDialog); $("#open-congregation-settings").addEventListener("click",()=>{closeSettings();if(window.QuadroCongAdmin?.isAuthenticated?.())window.QuadroCongAdmin.showSection("configuracoes");else openAdminDialog("configuracoes");});
 $("#code-form").addEventListener("submit",e=>{e.preventDefault();const c=$("#congregation-code").value.trim().toLowerCase();if(c){const url=new URL(location.href);url.searchParams.set("c",c);history.replaceState({},"",url);openCongregation(c);}});
 
 $("#close-admin").addEventListener("click",()=>$("#admin-dialog").close());

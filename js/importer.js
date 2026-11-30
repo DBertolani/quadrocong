@@ -840,6 +840,7 @@ function loadSelectedSheet(){if(!pendingWorkbook)return fail("Carregue primeiro 
 
 function initImporter(options){
  deps=options;
+ document.addEventListener("quadrocong:publishers-updated",()=>{if($("#import-preview")&&!$("#import-preview").hidden){$("#preview-cards").querySelectorAll("datalist").forEach(x=>x.remove());$("#preview-cards").insertAdjacentHTML("beforeend",publisherDatalists());}});
  const categorySelect=$("#import-category");
  categorySelect.innerHTML=Object.keys(deps.app().categories).map(k=>'<option value="'+k+'">'+esc(deps.app().categories[k])+'</option>').join("");
  categorySelect.value=deps.getCategory();

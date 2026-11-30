@@ -548,3 +548,23 @@ input,select,textarea{border-color:#d7e2e7;border-radius:11px}
 @media(max-width:767px){.field-special-weeks .special-week-row{grid-template-columns:1fr}.field-special-weeks .special-week-row>input{width:100%}}
 
 .field-group-admin-row>.admin-inline-slot{display:block;flex:1 0 100%;width:100%}
+
+
+/* Etapa 2 — estados acessíveis do menu/editor e feedback de salvamento. */
+.settings-popover[hidden]{display:none!important;pointer-events:none!important}
+.settings-popover:not([hidden]){pointer-events:auto}
+.editor-shortcuts{display:grid;gap:7px;margin-top:2px}
+.editor-shortcuts>button{display:flex;align-items:center;width:100%;min-height:39px;padding:9px 10px;border:1px solid #dbe3e8;border-radius:9px;background:#f8fafc;color:#123b4a;text-align:left;font:700 .76rem 'Manrope',sans-serif;cursor:pointer}
+.editor-shortcuts>button:hover{background:#eff5f7}
+.editor-shortcuts .settings-divider{margin:5px 0 2px}
+.editor-shortcuts>.menu-admin-logout{min-height:30px;padding:6px 8px;border:0;background:transparent;color:#87939e;font-size:.68rem;font-weight:600;justify-content:flex-start}
+.editor-shortcuts>.menu-admin-logout:hover{background:#f8fafc;color:#9b4c4c}
+#admin-dialog[hidden]{display:none!important}
+#admin-dialog:not(.is-open){pointer-events:none}
+#admin-dialog.is-open{pointer-events:auto}
+.admin-feedback{position:fixed;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:2005;width:max-content;max-width:min(92vw,620px);padding:12px 17px;border-radius:11px;box-shadow:0 12px 34px rgba(15,45,58,.22);font-size:.82rem;font-weight:800;text-align:center;line-height:1.4}
+.admin-feedback.success{background:#16804a;color:#fff}
+.admin-feedback.error{background:#b42318;color:#fff}
+.admin-feedback[hidden]{display:none!important}
+button:disabled{opacity:.65;cursor:wait}
+@media(max-width:640px){.admin-feedback{top:max(8px,env(safe-area-inset-top));width:calc(100% - 24px);padding:11px 13px;font-size:.76rem}}

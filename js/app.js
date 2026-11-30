@@ -169,7 +169,7 @@ function normalizeMeetingItem(item){
   if(duration)d.comentarios_finais_duracao=duration;
   d.vida_crista=d.vida_crista.filter(part=>!isFinalCommentsPart(part));
  }
- d.comentarios_finais_duracao=firstMeetingValue(d.comentarios_finais_duracao,d.comentarios_finais,"3").replace(/\s*min(?:utos?)?\.?$/i,"").trim()||"3";
+ d.comentarios_finais_duracao=firstMeetingValue(d.comentarios_finais_duracao,"3").replace(/\s*min(?:utos?)?\.?$/i,"").trim()||"3";
  d.canticos=firstMeetingValue(d.canticos);
  return {...item,detalhes:d};
 }

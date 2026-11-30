@@ -555,7 +555,7 @@ function mergeS140WrappedLines(lines){
   const line=String(raw||"").trim();if(!line)continue;
   const prev=out[out.length-1]||"";
   const prevLabel=/(?:Presidente|VIDEO|C[ÂA]MERA|INDICADOR\s+(?:ENTRADA|AUDIT[OÓ]RIO)|Estudante(?:\s*\/\s*Ajudante)?|Dirigente\s*\/\s*Leitor|Ora[cç][aã]o)\s*:\s*$/i.test(prev);
-  const prevDate=/\d{1,2}[/.]\d{1,2}[/.]\d{2,4}/.test(prev)&&!/Presidente\s*:/i.test(prev)&&/^Presidente\s*:/i.test(line);
+  const prevDate=Boolean(parseDateOCR(prev)&&!/Presidente\s*:/i.test(prev)&&/^Presidente\s*:/i.test(line));
   const prevPart=/^\d{1,2}:\d{2}.*\b[1-8]\.\s/.test(prev)&&!/\(\s*\d+\s*min/i.test(prev);
   const prevPartWithoutAssignment=/^\d{1,2}:\d{2}.*\b[1-8]\.\s.*\(\s*\d+\s*min/i.test(prev)&&!/(?:Estudante|Dirigente\s*\/\s*Leitor)\s*:/i.test(prev);
   const simpleAssignee=prevPartWithoutAssignment&&!/^(?:\d{1,2}:\d{2}|TESOUROS|FAÇA|FAÇA|NOSSA VIDA|Coment[aá]rios|C[aâ]ntico|S-140|VIDEO|C[ÂA]MERA|INDICADOR)/i.test(line);

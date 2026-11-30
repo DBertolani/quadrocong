@@ -320,3 +320,20 @@ input,select,textarea{border-color:#d7e2e7;border-radius:11px}
  .sheet-picker{align-items:stretch;flex-direction:column}
  .sheet-picker select,.sheet-picker button{width:100%}
 }
+
+/* MWB: faixa técnica sempre em duas colunas com linhas empilhadas. */
+.s140-tech-layout{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch}
+.s140-tech-left,.s140-tech-right{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:.35rem;min-width:0}
+.s140-tech-right{align-items:flex-end;text-align:right;border-left:1px solid #cbdad1;padding-left:.8rem}
+.s140-tech-heading{width:100%;text-align:right}
+.s140-tech-chip{width:100%;display:flex;align-items:center;gap:.35rem;white-space:normal}
+.s140-tech-left .s140-tech-chip{justify-content:flex-start}
+.s140-tech-right .s140-tech-chip{justify-content:flex-end}
+.s140-final-prayer{justify-content:flex-start}
+.s140-final-prayer span{flex:0 0 auto}
+.s140-direct-part{grid-template-columns:minmax(0,1fr);padding-left:.75rem}
+@media(max-width:767px){
+ .s140-tech-layout{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.5rem}
+ .s140-tech-right{border-left:1px solid #d5e2da;border-top:0;padding:0 0 0 .5rem}
+ .s140-tech-chip{font-size:clamp(.68rem,2.6vw,.9rem)}
+}

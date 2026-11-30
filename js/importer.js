@@ -40,7 +40,7 @@ function collect(){return [...$("#preview-cards").querySelectorAll(".preview-car
  card.querySelectorAll("[data-key]").forEach(el=>{const k=el.dataset.key;if(["data_evento","hora_evento","titulo","observacao"].includes(k))r[k]=el.value.trim();else if(el.value.trim())d[k]=el.value.trim();});
  card.querySelectorAll("[data-detail-key]").forEach(el=>{if(el.value.trim())d[el.dataset.detailKey]=el.value.trim();});
  const parts={};card.querySelectorAll("[data-part-index]").forEach(el=>{const i=Number(el.dataset.partIndex);parts[i]??={...rows[Number(card.dataset.row)]?.detalhes?.partes?.[i]};const key=el.dataset.partKey;parts[i][key]=key==="duracao"?(Number(el.value)||0):el.value.trim();});
- if(Object.keys(parts).length)d.partes=Object.keys(parts).sort((a,b)=>Number(a)-Number(b)).map(k=>parts[k]);
+ if(Object.keys(parts).length){d.partes=Object.keys(parts).sort((a,b)=>Number(a)-Number(b)).map(k=>parts[k]);d.tesouros=d.partes.filter(x=>x.secao==="tesouros").map(x=>x.titulo).join(" · ");d.ministerio=d.partes.filter(x=>x.secao==="ministerio").map(x=>x.titulo).join(" · ");d.vida_crista=d.partes.filter(x=>x.secao==="vida_crista").map(x=>x.titulo).join(" · ");const study=d.partes.find(x=>x.numero===8);if(study){d.estudo_biblico_dirigente=d.estudo_biblico_dirigente||study.designado;d.estudo_dirigente=d.estudo_biblico_dirigente;d.estudo_biblico_leitor=d.estudo_biblico_leitor||"";d.estudo_leitor=d.estudo_biblico_leitor;}}
  return r;
  });}
 function fail(msg){$("#import-error").textContent=msg;$("#import-error").hidden=false;}
@@ -517,6 +517,11 @@ function pdfLines(items){
  for(const w of words){let line=lines.find(l=>Math.abs(l.y-w.y)<=2.8);if(!line){line={y:w.y,items:[]};lines.push(line);}line.items.push(w);}
  return lines.sort((a,b)=>b.y-a.y).map(l=>l.items.sort((a,b)=>a.x-b.x).map(x=>x.text).join(" ").replace(/\s+/g," ").trim()).filter(Boolean);
 }
+function cleanS140HeaderName(value){
+ const raw=cleanEdge(value).replace(/^VIDEO[.:]\s*/i,"").trim(),key=normOCR(raw);
+ const corrections={fclipc:"FELIPE",fclipe:"FELIPE",fclip:"FELIPE"};
+ return corrections[key]||raw;
+}
 function parseS140MeetingBlock(block){
  const d={partes:[],video:"",camera:"",indicador_entrada:"",indicador_auditorio:""};
  const secaoByTitle={tesouros:"tesouros",ministerio:"ministerio",vida_crista:"vida_crista"};
@@ -531,10 +536,10 @@ function parseS140MeetingBlock(block){
  for(const lineRaw of block){
   const line=cleanEdge(lineRaw),upper=normOCR(line);
   let m;
-  if((m=line.match(/^VIDEO\s*:\s*(.+)$/i)))d.video=cleanEdge(m[1]);
-  else if((m=line.match(/^C[ÂA]MERA\s*:\s*(.+)$/i)))d.camera=cleanEdge(m[1]);
-  else if((m=line.match(/^INDICADOR\s+ENTRADA\s*:\s*(.+)$/i)))d.indicador_entrada=cleanEdge(m[1]);
-  else if((m=line.match(/^INDICADOR\s+AUDIT[OÓ]RIO\s*:\s*(.+)$/i)))d.indicador_auditorio=cleanEdge(m[1]);
+  if((m=line.match(/^VIDEO\s*[.:]\s*(.+)$/i)))d.video=cleanS140HeaderName(m[1]);
+  else if((m=line.match(/^C[ÂA]MERA\s*:\s*(.+)$/i)))d.camera=cleanS140HeaderName(m[1]);
+  else if((m=line.match(/^INDICADOR\s+ENTRADA\s*:\s*(.+)$/i)))d.indicador_entrada=cleanS140HeaderName(m[1]);
+  else if((m=line.match(/^INDICADOR\s+AUDIT[OÓ]RIO\s*:\s*(.+)$/i)))d.indicador_auditorio=cleanS140HeaderName(m[1]);
   if(upper.includes("tesourosdapalavradedeus")){secao="tesouros";continue;}
   if(upper.includes("facaseumelhornoministerio")){secao="ministerio";continue;}
   if(upper.includes("nossavidacrista")){secao="vida_crista";continue;}

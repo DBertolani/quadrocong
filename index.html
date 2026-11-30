@@ -9,7 +9,7 @@
   <title>QuadroCong</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="css/style.css?v=ux-mobile-icons-20261130">
+  <link rel="stylesheet" href="css/style.css?v=settings-popover-mwb-finish-20261130">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -38,13 +38,13 @@
     }, true);
   </script>
   <!-- admin.js importa app.js; manter um único ponto de entrada evita executar o app duas vezes. -->
-  <script type="module" src="js/admin.js?v=ux-mobile-icons-20261130"></script>
+  <script type="module" src="js/admin.js?v=settings-popover-mwb-finish-20261130"></script>
 </head>
 <body>
   <div class="app-shell">
     <header class="topbar">
       <a class="brand" href="./" aria-label="QuadroCong início"><span class="brand-mark"><i class="fa-solid fa-calendar-check"></i></span><span>Quadro<span class="brand-light">Cong</span></span></a>
-      <div class="accessibility-controls" role="group" aria-label="Tamanho do texto"><button id="font-decrease" type="button" aria-label="Diminuir tamanho do texto" title="Diminuir texto">A−</button><button id="font-increase" type="button" aria-label="Aumentar tamanho do texto" title="Aumentar texto">A+</button></div><button class="icon-button lock-button" id="open-admin" type="button" aria-label="Área do Responsável" title="Área do Responsável"><i class="fa-solid fa-lock"></i></button>
+      <div class="settings-wrap"><button class="icon-button settings-toggle" id="settings-toggle" type="button" aria-label="Configurações" aria-haspopup="true" aria-expanded="false" aria-controls="settings-popover" title="Configurações"><i class="fa-solid fa-gear" aria-hidden="true"></i></button><div class="settings-popover" id="settings-popover" role="dialog" aria-label="Configurações" hidden><div class="settings-section"><span class="settings-label">Tamanho do Texto</span><div class="accessibility-controls" role="group" aria-label="Tamanho do texto"><button id="font-decrease" type="button" aria-label="Diminuir tamanho do texto" title="Diminuir texto">A−</button><output id="font-scale-value" class="font-scale-value" aria-live="polite">100%</output><button id="font-increase" type="button" aria-label="Aumentar tamanho do texto" title="Aumentar texto">A+</button></div></div><div class="settings-divider" role="separator"></div><div class="settings-section"><span class="settings-label">Acesso do Editor</span><button class="settings-admin-button" id="open-admin" type="button" aria-label="Área do Editor" title="Área do Editor"><i class="fa-solid fa-lock" aria-hidden="true"></i><span>Área do Editor</span></button></div><div class="settings-divider settings-future-divider" role="separator"></div><div class="settings-future-label">Configurações da congregação <small>Disponível na próxima etapa</small></div></div></div>
     </header>
 
     <main>
@@ -60,10 +60,7 @@
       </section>
 
       <section id="public-screen" hidden>
-        <div class="congregation-heading">
-          <div><p class="eyebrow">PROGRAMAÇÃO</p><h1 id="congregation-name">Quadro da Congregação</h1><p id="congregation-location" class="muted"></p></div>
-          <span class="live-indicator"><span></span> Atualizado</span>
-        </div>
+        <div class="congregation-heading"><div class="congregation-title-group"><p class="eyebrow">PROGRAMAÇÃO</p><h1 id="congregation-name">Quadro da Congregação</h1><div class="congregation-subline"><p id="congregation-location" class="muted"></p><span class="live-indicator"><span></span> Atualizado</span></div></div></div>
         <div class="toolbar card">
           <label class="search-box"><i class="fa-solid fa-magnifying-glass"></i><input id="search-input" type="search" placeholder="Buscar nome, atividade ou local..." aria-label="Buscar na programação"></label>
           <nav id="category-tabs" class="category-tabs" aria-label="Categorias da programação"></nav>

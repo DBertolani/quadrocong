@@ -10,7 +10,7 @@ export const APP_CONFIG = Object.freeze({
   nome: "QuadroCong",
   versao: "1.0.0",
   categorias: {
-    campo: "Pregação",
+    campo: "Considerações de Campo",
     reuniao_meio_semana: "MWB",
     fim_de_semana: "Discursos",
     designacoes_mecanicas: "Partes Mecânicas",

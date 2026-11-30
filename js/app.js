@@ -9,7 +9,7 @@ const FIELDS={
 };
 const $=(s,root=document)=>root.querySelector(s);
 const supabase=window.supabase?.createClient&&SUPABASE_URL.startsWith("https://")&&SUPABASE_ANON_KEY.startsWith("ey")?window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY):null;
-let congregation=null,items=[],activeCategory=null,activeGroup=null,activeSubcategory=null,periodOffset=0,periodMode="week";
+let congregation=null,items=[],activeCategory=null,activeGroup=null,activeSubcategory=null,activeDirectionFilter="vem",periodOffset=0,periodMode="week";
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function normalizeISODate(value){
  const raw=String(value??"").trim();
@@ -64,10 +64,13 @@ function itemISODate(i){return normalizeISODate(i?.data_evento);}
 function inCurrentWeek(i){const date=itemISODate(i),r=currentRange();return Boolean(date&&date>=r.start&&date<=r.end);}
 function isMidweekMechanical(i){
  if(i?.categoria!=="designacoes_mecanicas")return false;
- const date=itemISODate(i);
- if(date){const d=localDate(date);if(d.getDay()===3)return true;}
- const d=i.detalhes||{},text=[i.titulo,d.titulo,d.reuniao,d.tipo_reuniao,d.contexto,d.origem].filter(Boolean).map(v=>typeof v==="object"?JSON.stringify(v):String(v)).join(" ");
- return /meio\s+de\s+semana/i.test(text);
+ const date=itemISODate(i),d=i.detalhes||{};
+ const text=[i.titulo,d.titulo,d.reuniao,d.tipo_reuniao,d.contexto,d.origem,d.evento_especial].filter(Boolean).map(v=>typeof v==="object"?JSON.stringify(v):String(v)).join(" ");
+ const day=date?localDate(date).getDay():-1;
+ if(day===0||day===6)return false;
+ if(/\b(stream|assembleia|congresso|visita|discurso especial|celebra[cç][aã]o|transmiss[aã]o)\b/i.test(text))return false;
+ if(/meio\s+de\s+semana/i.test(text))return true;
+ return day===3;
 }
 function visibleInCategory(i,category){
  return i.categoria===category&&(category!=="designacoes_mecanicas"||!isMidweekMechanical(i));
@@ -94,7 +97,8 @@ function updateWeekNavigation(){
  $("#period-month").setAttribute("aria-pressed",String(periodMode==="month"));
  nav.classList.toggle("month-mode",periodMode==="month");
 }
-function seal(date,id){date=normalizeISODate(date)||date;if(date===today())return '<span class="date-seal">HOJE</span>';const next=items.filter(x=>x.categoria===activeCategory&&x.data_evento>today()).sort((a,b)=>a.data_evento.localeCompare(b.data_evento))[0];if(next&&next.id===id)return '<span class="date-seal next">PRÓXIMO</span>';return "";}
+function cardPastClass(date){const iso=normalizeISODate(date);return iso&&iso<today()?" card-passado":"";}
+function seal(date,id){const iso=normalizeISODate(date);if(!iso)return "";if(iso<today())return '<span class="date-seal realized">REALIZADO</span>';if(iso===today())return '<span class="date-seal">HOJE</span>';const next=items.filter(x=>x.categoria===activeCategory&&itemISODate(x)>today()).sort((a,b)=>itemISODate(a).localeCompare(itemISODate(b)))[0];if(next&&next.id===id)return '<span class="date-seal next">PRÓXIMO</span>';return "";}
 function meetingValue(value,preferredKeys=["nome","designado","titular","estudante","orador","dirigente","irmao","responsavel","valor","texto","name","label"]){
  if(value===undefined||value===null)return "";
  if(typeof value==="string"||typeof value==="number")return String(value).trim();
@@ -226,31 +230,68 @@ function renderS140Card(i){
  const songs=firstMeetingValue(d.canticos,[d.cantico_inicial,d.cantico_meio,d.cantico_final].filter(Boolean));
  const reading=d.leitura_biblica?'<span>Leitura da Bíblia: '+esc(d.leitura_biblica)+'</span>':"";
  const duration=esc(d.comentarios_finais_duracao||"3").replace(/\s*min(?:utos?)?\.?$/i,"");
- return '<article class="program-card card s140-card"><div class="s140-band"><div><strong>'+icon("fa-calendar-days")+' '+esc(dateLabel)+'</strong>'+reading+'</div><b>'+icon("fa-clock")+' '+esc(/h$/i.test(String(i.hora_evento||"19:00").trim())?String(i.hora_evento||"19:00").trim():String(i.hora_evento||"19:00").trim()+"h")+'</b></div>'+tech+
+ return '<article class="program-card card s140-card'+cardPastClass(i.data_evento)+'"><div class="s140-band"><div><strong>'+icon("fa-calendar-days")+' '+esc(dateLabel)+'</strong>'+reading+'</div><b>'+icon("fa-clock")+' '+esc(/h$/i.test(String(i.hora_evento||"19:00").trim())?String(i.hora_evento||"19:00").trim():String(i.hora_evento||"19:00").trim()+"h")+'</b></div>'+tech+
  '<div class="s140-opening"><div class="s140-prayer"><span>'+icon("fa-hands-praying")+' ORAÇÃO INICIAL:</span><strong>'+esc(d.oracao_inicial||"—")+'</strong></div><div class="s140-president"><span>'+icon("fa-user-tie")+' PRESIDENTE</span><strong>'+esc(d.presidente||"—")+'</strong></div></div><div class="s140-sections">'+parts+'</div>'+
  '<div class="s140-closing"><div class="s140-comments"><span>Comentários Finais</span><strong>'+duration+' min</strong></div><div class="s140-final-prayer"><span>'+icon("fa-hands-praying")+' ORAÇÃO FINAL:</span><strong>'+esc(d.oracao_final||"—")+'</strong></div>'+(songs?'<p class="s140-songs">Cânticos: '+esc(songs)+'</p>':"")+'</div><div class="card-footer"><button class="share-button" type="button" data-share="'+esc(i.id)+'"><i class="fa-brands fa-whatsapp"></i> Compartilhar programação da semana</button></div></article>';
 }
 function renderPublicWitnessCard(i){
  const d=i.detalhes||{},value=(...keys)=>firstMeetingValue(...keys.map(k=>d[k]));
  const rows=[["Manhã",value("local_manha"),value("nomes_manha")],["Tarde",value("local_tarde"),value("nomes_tarde")],["Tardinha",value("local_tardinha"),value("nomes_tardinha")]].filter(([,place,names])=>place||names);
- return '<article class="program-card card witness-card"><div class="program-date"><span class="date-main">'+esc(dateText(i.data_evento))+'</span>'+seal(i.data_evento,i.id)+'</div>'+(d.dia_semana?'<h3>'+esc(d.dia_semana)+'</h3>':"")+'<div class="witness-turns">'+rows.map(([label,place,names])=>'<section class="witness-turn"><h4>'+label+'</h4>'+(place?'<p><strong>Local:</strong> '+esc(place)+'</p>':"")+(names?'<p><strong>Designados:</strong> '+esc(names)+'</p>':"")+'</section>').join("")+'</div>'+(i.observacao?'<p class="witness-observation">'+esc(i.observacao)+'</p>':"")+'<div class="card-footer"><button class="share-button" type="button" data-share="'+esc(i.id)+'"><i class="fa-brands fa-whatsapp"></i> Compartilhar no WhatsApp</button></div></article>';
+ return '<article class="program-card card witness-card'+cardPastClass(i.data_evento)+'"><div class="program-date"><span class="date-main">'+esc(dateText(i.data_evento))+'</span>'+seal(i.data_evento,i.id)+'</div>'+(d.dia_semana?'<h3>'+esc(d.dia_semana)+'</h3>':"")+'<div class="witness-turns">'+rows.map(([label,place,names])=>'<section class="witness-turn"><h4>'+label+'</h4>'+(place?'<p><strong>Local:</strong> '+esc(place)+'</p>':"")+(names?'<p><strong>Designados:</strong> '+esc(names)+'</p>':"")+'</section>').join("")+'</div>'+(i.observacao?'<p class="witness-observation">'+esc(i.observacao)+'</p>':"")+'<div class="card-footer"><button class="share-button" type="button" data-share="'+esc(i.id)+'"><i class="fa-brands fa-whatsapp"></i> Compartilhar no WhatsApp</button></div></article>';
+}
+function speechDirection(i){
+ const d=i.detalhes||{},raw=normalizeSubcategory(firstMeetingValue(i.direcao,d.direcao,i.sentido,d.sentido));
+ return /^(vai|fora|saida|envia|externo)$/.test(raw)?"vai":"vem";
+}
+function isLocalSpecialEvent(i){
+ const d=i.detalhes||{},raw=firstMeetingValue(d.evento_especial,i.titulo,d.titulo);
+ return Boolean(raw)&&/\b(stream|assembleia|congresso|visita|discurso especial|celebra[cç][aã]o|transmiss[aã]o)\b/i.test(raw);
+}
+function speechMatchesDirection(i,filter=activeDirectionFilter){
+ if(filter==="todos")return true;
+ if(isLocalSpecialEvent(i))return filter==="vem";
+ return speechDirection(i)===filter;
+}
+function speechDirectionCount(filter){
+ const q=$("#search-input").value.trim().toLocaleLowerCase("pt-BR");
+ return items.filter(i=>i.categoria==="fim_de_semana"&&inCurrentWeek(i)&&speechMatchesDirection(i,filter)&&cardText(i).toLocaleLowerCase("pt-BR").includes(q)).length;
+}
+function renderWeekendSpeechCard(i){
+ const d=i.detalhes||{},isVai=speechDirection(i)==="vai";
+ const speaker=firstMeetingValue(isVai?d.orador_sai:d.orador,isVai?d.orador:d.orador_sai,i.orador);
+ const congregationName=firstMeetingValue(isVai?d.congregacao_destino:d.congregacao_orador,isVai?d.congregacao_orador:d.congregacao_destino);
+ const theme=firstMeetingValue(isVai?d.tema_sai:d.tema,isVai?d.tema:d.tema_sai,i.titulo);
+ const number=firstMeetingValue(isVai?d.tema_sai_numero:d.tema_numero,isVai?d.tema_numero:d.tema_sai_numero);
+ const observation=firstMeetingValue(i.observacao,d.observacao,d.observacoes);
+ const localLabel=/^(local|local\s*\(.*\))$/i.test(congregationName)?"Local":congregationName;
+ const badge=isVai?'<span class="speech-direction-badge going">↑ Vai fora</span>':'<span class="speech-direction-badge coming">↓ Vem aqui</span>';
+ const details=[
+  speaker?'<div class="speech-detail"><i class="fa-solid fa-microphone" aria-hidden="true"></i><span><strong>Orador:</strong> '+esc(speaker)+'</span></div>':"",
+  localLabel?'<div class="speech-detail"><i class="fa-solid fa-people-group" aria-hidden="true"></i><span><strong>Congregação:</strong> '+esc(localLabel)+'</span></div>':"",
+  number?'<div class="speech-detail"><i class="fa-solid fa-hashtag" aria-hidden="true"></i><span><strong>Tema nº:</strong> #'+esc(number.replace(/^#/,""))+'</span></div>':"",
+  observation?'<div class="speech-detail"><i class="fa-solid fa-note-sticky" aria-hidden="true"></i><span><strong>Observação:</strong> '+esc(observation)+'</span></div>':""
+ ].filter(Boolean).join("");
+ const time=i.hora_evento?'<span class="speech-time"><i class="fa-solid fa-clock" aria-hidden="true"></i> '+esc(i.hora_evento)+'</span>':"";
+ return '<article class="program-card card speech-card'+cardPastClass(i.data_evento)+'"><div class="program-date"><span class="date-main">'+esc(dateText(i.data_evento))+' '+time+'</span><span class="speech-date-badges">'+badge+seal(i.data_evento,i.id)+'</span></div>'+(theme?'<h3 class="speech-theme">'+esc(theme)+'</h3>':"")+'<div class="speech-details">'+details+'</div><div class="card-footer"><button class="share-button" type="button" data-share="'+esc(i.id)+'"><i class="fa-brands fa-whatsapp"></i> Compartilhar no WhatsApp</button></div></article>';
 }
 function renderCard(i){
  const d=i.detalhes||{};
  if(i.categoria==="reuniao_meio_semana")return renderS140Card(normalizeMeetingItem(i));
  if(i.categoria==="campo"&&fieldSubcategory(i)==="testemunho_publico")return renderPublicWitnessCard(i);
- if(i.categoria==="fim_de_semana"&&d.evento_especial){const event=typeof d.evento_especial==="object"?firstMeetingValue(d.evento_especial.nome,d.evento_especial.titulo,d.evento_especial.tipo):String(d.evento_especial);const observation=firstMeetingValue(i.observacao,d.observacao,d.observacoes);return '<article class="program-card card special-event-card"><div class="program-date"><span class="date-main">'+esc(dateText(i.data_evento))+'</span>'+seal(i.data_evento,i.id)+'</div><div class="special-event-content"><span class="special-event-label"><i class="fa-solid fa-calendar-star"></i> EVENTO ESPECIAL</span><h3>'+esc(event)+'</h3>'+(observation?'<p>'+esc(observation)+'</p>':"")+'</div><div class="card-footer"><button class="share-button" type="button" data-share="'+esc(i.id)+'"><i class="fa-brands fa-whatsapp"></i> Compartilhar no WhatsApp</button></div></article>';}
+ if(i.categoria==="fim_de_semana"&&d.evento_especial){const event=typeof d.evento_especial==="object"?firstMeetingValue(d.evento_especial.nome,d.evento_especial.titulo,d.evento_especial.tipo):String(d.evento_especial);const observation=firstMeetingValue(i.observacao,d.observacao,d.observacoes);return '<article class="program-card card special-event-card'+cardPastClass(i.data_evento)+'"><div class="program-date"><span class="date-main">'+esc(dateText(i.data_evento))+'</span>'+seal(i.data_evento,i.id)+'</div><div class="special-event-content"><span class="special-event-label"><i class="fa-solid fa-calendar-star"></i> EVENTO ESPECIAL</span><h3>'+esc(event)+'</h3>'+(observation?'<p>'+esc(observation)+'</p>':"")+'</div><div class="card-footer"><button class="share-button" type="button" data-share="'+esc(i.id)+'"><i class="fa-brands fa-whatsapp"></i> Compartilhar no WhatsApp</button></div></article>';}
+ if(i.categoria==="fim_de_semana")return renderWeekendSpeechCard(i);
  const mechanical=i.categoria==="designacoes_mecanicas";
  let body="";
  if(mechanical){body='<div class="mechanical-grid">'+Object.entries(d).filter(([k,v])=>v&&k!=="tipo_campo").map(([k,v])=>{const f=FIELDS[i.categoria].find(x=>x[0]===k);return '<div class="mechanical-item"><i class="fa-solid '+(f?f[2]:"fa-circle-info")+'"></i><span><strong>'+esc(fieldLabel(i,k))+'</strong>'+esc(v)+'</span></div>';}).join("")+'</div>';}
  else {const rows=Object.entries(d).filter(([k,v])=>v&&k!=="tipo_campo"&&k!=="partes"&&typeof v!=="object").map(([k,v])=>{const f=FIELDS[i.categoria].find(x=>x[0]===k);return '<div class="detail-row"><i class="fa-solid '+(f?f[2]:"fa-circle-info")+'"></i><span><strong>'+esc(fieldLabel(i,k))+':</strong> '+esc(v)+'</span></div>';}).join("");body='<div class="detail-list">'+rows+(i.observacao?'<div class="detail-row"><i class="fa-solid fa-note-sticky"></i><span><strong>Observação:</strong> '+esc(i.observacao)+'</span></div>':"")+'</div>';}
  const timeLabel=i.categoria==="campo"&&fieldType(i)==="carrinho"?"Horário / Turno":"";
- return '<article class="program-card card"><div class="program-date"><span class="date-main">'+esc(dateText(i.data_evento))+(i.hora_evento?" · "+(timeLabel?'<span class="time-context">'+timeLabel+': </span>':"")+esc(i.hora_evento):"")+'</span>'+seal(i.data_evento,i.id)+'</div>'+(i.titulo?'<h3>'+esc(i.titulo)+'</h3>':"")+body+'<div class="card-footer"><button class="share-button" type="button" data-share="'+esc(i.id)+'"><i class="fa-brands fa-whatsapp"></i> Compartilhar no WhatsApp</button></div></article>';
+ return '<article class="program-card card'+cardPastClass(i.data_evento)+'"><div class="program-date"><span class="date-main">'+esc(dateText(i.data_evento))+(i.hora_evento?" · "+(timeLabel?'<span class="time-context">'+timeLabel+': </span>':"")+esc(i.hora_evento):"")+'</span>'+seal(i.data_evento,i.id)+'</div>'+(i.titulo?'<h3>'+esc(i.titulo)+'</h3>':"")+body+'<div class="card-footer"><button class="share-button" type="button" data-share="'+esc(i.id)+'"><i class="fa-brands fa-whatsapp"></i> Compartilhar no WhatsApp</button></div></article>';
 }
 function render(){
  const q=$("#search-input").value.trim().toLocaleLowerCase("pt-BR");
  const shown=items.filter(i=>visibleInCategory(i,activeCategory)&&inCurrentWeek(i)&&
   (activeGroup!=="pregacao"||fieldSubcategory(i)===activeSubcategory)&&
+  (activeGroup!=="fim"||activeCategory!=="fim_de_semana"||speechMatchesDirection(i))&&
   cardText(i).toLocaleLowerCase("pt-BR").includes(q));
  if(activeCategory!=="campo"){$("#program-list").innerHTML='<div class="program-grid">'+shown.map(renderCard).join("")+'</div>';}
  else {
@@ -278,16 +319,18 @@ function renderTabs(){
    activeSubcategory=activeCategory;
   }else{activeCategory=current.categories[0];activeSubcategory=null;}
  }
- const groupIcons={mwb:"fa-book-open",pregacao:"fa-bullhorn",fim:"fa-person-chalkboard",geral:"fa-list-check"};
+ const groupIcons={mwb:"fa-book-open",pregacao:"fa-map",fim:"fa-person-chalkboard",geral:"fa-list-check"};
  const main=groups.map(g=>'<button type="button" class="tab-button main-tab '+(g.id===activeGroup?"active":"")+'" data-group="'+g.id+'"><i class="fa-solid '+groupIcons[g.id]+'" aria-hidden="true"></i> '+g.label+' <span class="tab-count">'+groupCount(g)+'</span></button>').join("");
  let sub="";
  if(current?.sub){
   const options=activeGroup==="pregacao"?current.sub.filter(([key])=>key==="campo"?enabled.campo===true:key==="testemunho_publico"?(enabled.testemunho_publico===true||(enabled.testemunho_publico===undefined&&enabled.campo===true)):enabled.campo===true):current.sub.filter(([key])=>current.categories.includes(key));
   sub='<div class="sub-tabs" aria-label="Opções de '+current.label+'">'+options.map(([key,label])=>'<button type="button" class="sub-tab '+(key===activeSubcategory?"active":"")+'" data-subcategory="'+key+'">'+label+' <span class="tab-count">'+subCount(key)+'</span></button>').join("")+'</div>';
  }
- $("#category-tabs").innerHTML='<div class="main-tabs">'+main+'</div>'+sub;
- $("#category-tabs").querySelectorAll("[data-group]").forEach(b=>b.addEventListener("click",()=>{activeGroup=b.dataset.group;activeSubcategory=null;renderTabs();render();}));
- $("#category-tabs").querySelectorAll("[data-subcategory]").forEach(b=>b.addEventListener("click",()=>{activeSubcategory=b.dataset.subcategory;if(activeGroup==="fim")activeCategory=activeSubcategory;renderTabs();render();}));
+ const directionFilters=activeGroup==="fim"&&activeCategory==="fim_de_semana"?'<div class="direction-filters" role="group" aria-label="Filtrar discursos por direção">'+[["vem","↓ Vêm aqui"],["vai","↑ Vão fora"],["todos","Todos"]].map(([key,label])=>'<button type="button" class="direction-filter '+(activeDirectionFilter===key?"active":"")+'" data-direction-filter="'+key+'" aria-pressed="'+(activeDirectionFilter===key)+'">'+label+' <span class="tab-count">'+speechDirectionCount(key)+'</span></button>').join("")+'</div>':"";
+  $("#category-tabs").innerHTML='<div class="main-tabs">'+main+'</div>'+sub+directionFilters;
+  $("#category-tabs").querySelectorAll("[data-group]").forEach(b=>b.addEventListener("click",()=>{activeGroup=b.dataset.group;activeSubcategory=null;if(activeGroup==="fim"){activeCategory="fim_de_semana";activeSubcategory="fim_de_semana";activeDirectionFilter="vem";}renderTabs();render();}));
+  $("#category-tabs").querySelectorAll("[data-subcategory]").forEach(b=>b.addEventListener("click",()=>{activeSubcategory=b.dataset.subcategory;if(activeGroup==="fim"){activeCategory=activeSubcategory;if(activeCategory==="fim_de_semana")activeDirectionFilter="vem";}renderTabs();render();}));
+  $("#category-tabs").querySelectorAll("[data-direction-filter]").forEach(b=>b.addEventListener("click",()=>{activeDirectionFilter=b.dataset.directionFilter;renderTabs();render();}));
 }
 async function loadItems(){const r=await withTimeout(supabase.rpc("quadrocong_listar_itens",{p_codigo:congregation.codigo_acesso,p_categoria:null}),"A consulta dos itens");if(r.error)throw r.error;items=dedupeMeetingItems(r.data||[]);renderTabs();render();}
 async function openCongregation(code){

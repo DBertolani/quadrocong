@@ -2,7 +2,7 @@ import "./app.js?v=etapa2-correcoes-estado-modal-gerador-20261130-r1";
 const $=s=>document.querySelector(s), app=()=>window.QuadroCong;
 let adminPin="",adminCode="",importerReady=false,publishers=[],fieldGroups=[],fieldTimeRows=[],fieldGeneration=[];
 const esc=v=>app().escapeHtml(v);
-async function rpc(name,args){const r=await app().supabase.rpc(name,args);if(r.error)throw r.error;const d=r.data;if(d===false||(d&&typeof d==="object"&&(d.sucesso===false||d.success===false||d.ok===false||d.erro)))throw new Error(typeof d?.erro==="string"?d.erro:"A operação foi recusada pelo servidor.");return d;}
+async function rpc(name,args){const r=await app().supabase.rpc(name,args);if(r.error)throw r.error;const d=r.data,check=Array.isArray(d)?d[0]:d;if(check===false||(check&&typeof check==="object"&&(check.sucesso===false||check.success===false||check.ok===false||check.erro)))throw new Error(typeof check?.erro==="string"?check.erro:"A operação foi recusada pelo servidor.");return d;}
 let feedbackTimer=0;
 function feedback(message,type="success",duration=3500){const box=$("#admin-feedback");if(!box)return;const openDialogs=document.querySelectorAll("dialog[open]");const host=openDialogs.length?openDialogs[openDialogs.length-1]:document.body;if(box.parentElement!==host)host.appendChild(box);clearTimeout(feedbackTimer);box.textContent=message;box.className="admin-feedback "+type;box.hidden=false;feedbackTimer=setTimeout(()=>{box.hidden=true;},duration);}
 function error(id,msg){const e=$(id);if(e){e.textContent=msg;e.hidden=false;}feedback("⚠ "+msg,"error",6000);}

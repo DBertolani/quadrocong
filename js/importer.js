@@ -582,7 +582,7 @@ function parseS140PdfPages(pages){
   for(const line of lines){
    const isDate=/\d{1,2}[/.]\d{1,2}[/.]\d{2,4}.*Presidente\s*:/i.test(line);
    if(isDate){flush();current=[...pending,line];pending=[];continue;}
-   if(/^\s*(?:VIDEO|C[AÂ]MERA|INDICADOR\s+(?:ENTRADA|AUDIT[OÓ]RIO))\s*:/i.test(line)){
+   if(/^\s*(?:VIDEO[.:]|C[AÂ]MERA\s*:|INDICADOR\s+(?:ENTRADA|AUDIT[OÓ]RIO)\s*:)/i.test(line)){
     if(current&&current.some(x=>/^20:40/.test(x))){flush();pending.push(line);}else if(current)current.push(line);else pending.push(line);continue;
    }
    if(current)current.push(line);

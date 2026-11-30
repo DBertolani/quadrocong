@@ -546,3 +546,5 @@ input,select,textarea{border-color:#d7e2e7;border-radius:11px}
 /* Campos adicionais da semana especial: data, tipo, horário, local e observação. */
 .field-special-weeks .special-week-row{grid-template-columns:minmax(150px,.8fr) repeat(2,minmax(0,1fr));align-items:center}.field-special-weeks .special-week-row>input{width:100%;min-width:0}.field-special-weeks .special-week-row>label{display:grid;gap:4px;font-size:.68rem;font-weight:700;color:var(--muted)}
 @media(max-width:767px){.field-special-weeks .special-week-row{grid-template-columns:1fr}.field-special-weeks .special-week-row>input{width:100%}}
+
+.field-group-admin-row>.admin-inline-slot{display:block;flex:1 0 100%;width:100%}

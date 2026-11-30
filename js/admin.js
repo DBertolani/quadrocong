@@ -6,7 +6,16 @@ async function rpc(name,args){const r=await app().supabase.rpc(name,args);if(r.e
 function error(id,msg){const e=$(id);e.textContent=msg;e.hidden=false;}
 function clear(id){$(id).hidden=true;}
 function category(){return $("#admin-category").value;}
-function renderTabs(){const active=app().congregation.abas_ativas||{};$("#tab-settings").innerHTML=Object.entries(app().categories).map(([k,v])=>'<label class="tab-check"><input type="checkbox" data-tab="'+k+'" '+(active[k]===true?"checked":"")+'> '+esc(v)+'</label>').join("");}
+function renderTabs(){
+ const active=app().congregation.abas_ativas||{};
+ const rows=Object.entries(app().categories).map(([k,v])=>{
+  const label=k==="campo"?"Considerações de Campo":v;
+  return '<label class="tab-check"><input type="checkbox" data-tab="'+k+'" '+(active[k]===true?"checked":"")+'> '+esc(label)+'</label>';
+ });
+ const cartEnabled=active.testemunho_publico===true||(active.testemunho_publico===undefined&&active.campo===true);
+ rows.splice(1,0,'<label class="tab-check"><input type="checkbox" data-tab="testemunho_publico" '+(cartEnabled?"checked":"")+'> Testemunho Público</label>');
+ $("#tab-settings").innerHTML=rows.join("");
+}
 function renderItems(){const list=app().items.filter(x=>x.categoria===category());$("#admin-items").innerHTML=list.length?list.map(i=>'<div class="admin-item"><span><strong>'+esc(app().dateText(i.data_evento))+'</strong>'+(i.titulo?" · "+esc(i.titulo):"")+'</span><span class="admin-item-actions"><button class="small-action" data-edit="'+i.id+'" type="button" aria-label="Editar"><i class="fa-solid fa-pen"></i></button><button class="small-action" data-delete="'+i.id+'" type="button" aria-label="Excluir"><i class="fa-solid fa-trash"></i></button></span></div>').join(""):"<p class='muted'>Nenhum item cadastrado nesta categoria.</p>";}
 function todayISO(){const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
 function input(label,key,value,type="text",full=false){return '<div class="field-wrap '+(full?"full":"")+'"><label for="field-'+key+'">'+label+'</label><input id="field-'+key+'" data-field="'+key+'" type="'+type+'" value="'+esc(value||"")+'" '+(key==="data_evento"?"required":"")+'></div>';}

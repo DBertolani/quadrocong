@@ -70,3 +70,66 @@ input,select,textarea{border-color:#d7e2e7;border-radius:11px}
 .sub-tab:hover{border-color:#9bb9c2;background:#eef5f6}
 .sub-tab.active{background:#e4eff2;border-color:#9bb9c2;color:var(--petrol);box-shadow:inset 0 0 0 1px #c7dce1}
 @media(max-width:650px){.main-tabs{gap:6px}.main-tab{padding:10px 13px;font-size:11px}.sub-tabs{flex-wrap:nowrap;overflow-x:auto;padding-bottom:3px}.sub-tab{flex:0 0 auto}}
+
+
+/* Navegação semanal do quadro público */
+.week-navigation{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 14px;margin:-9px 0 18px;border-color:#e5edf0;box-shadow:0 3px 12px rgba(15,45,58,.035)}
+.week-navigation-range,.week-navigation-actions{display:flex;align-items:center;gap:9px}
+.week-arrow{width:34px;height:34px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--petrol);cursor:pointer}
+.week-arrow:disabled{opacity:.35;cursor:not-allowed}
+.week-label-wrap{display:flex;align-items:center;gap:9px;min-width:0}
+.week-label-wrap strong{font-size:13px;color:var(--petrol);white-space:nowrap}
+.week-current{font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;padding:5px 8px;border-radius:20px;background:#eaf5ef;color:#357456;white-space:nowrap}
+.week-navigation-actions button{border:1px solid #dce6e9;border-radius:8px;background:#fff;color:#526775;padding:8px 11px;font:700 11px 'Manrope',sans-serif;cursor:pointer}
+.week-navigation-actions #week-today{color:var(--petrol);background:#eaf1f3;border-color:#eaf1f3}
+.week-navigation.all-weeks .week-navigation-range{opacity:.65}
+.tab-count{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;margin-left:4px;padding:0 5px;border-radius:10px;background:#edf3f5;color:inherit;font-size:10px;font-weight:800}
+.tab-button.active .tab-count{background:#ffffff30;color:#fff}
+.sub-tab .tab-count{background:#e4ecef}
+.sub-tab.active .tab-count{background:#cbdfe4;color:var(--petrol)}
+/* Cartão estruturado da reunião de meio de semana S-140 */
+.s140-card{padding:0;overflow:hidden}
+.s140-band{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 18px;background:linear-gradient(115deg,#176747,#23875c);color:#fff}
+.s140-band>div{display:grid;gap:4px;min-width:0}
+.s140-band strong{font-size:16px;line-height:1.25}
+.s140-band span{font-size:11px;opacity:.92}
+.s140-band>b{font-size:17px;white-space:nowrap}
+.s140-tech-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;padding:12px 15px;background:#f2f7f5;border-bottom:1px solid #e3ece7}
+.s140-tech-item{display:grid;gap:4px;min-width:0}
+.s140-tech-item span,.s140-opening span,.s140-closing span{font-size:9px;font-weight:800;letter-spacing:.45px;text-transform:uppercase;color:#71817b}
+.s140-tech-item strong{font-size:11px;color:#294b3c;overflow-wrap:anywhere}
+.s140-opening{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:13px 17px;border-bottom:1px solid #edf1ef}
+.s140-opening>div,.s140-closing>div{display:grid;gap:4px}
+.s140-opening strong,.s140-closing strong{font-size:13px;color:#243d32}
+.s140-section{padding:13px 17px;border-bottom:1px solid #edf1ef}
+.s140-section h4{margin:0 0 8px;font-size:10px;letter-spacing:.6px;color:#fff;background:#426d57;border-radius:6px;padding:8px 9px}
+.s140-ministerio h4{background:#35718a}
+.s140-vida_crista h4{background:#86623d}
+.s140-part{display:grid;grid-template-columns:23px minmax(0,1fr) auto;gap:5px 8px;align-items:center;padding:8px 0;border-bottom:1px solid #f0f3f2}
+.s140-part:last-child{border-bottom:0}
+.s140-number{width:22px;height:22px;display:grid;place-items:center;border-radius:7px;background:#edf3ef;color:#35664d;font-size:11px;font-weight:800}
+.s140-part-title{font-size:12px;line-height:1.4;color:#34463e}
+.s140-duration{grid-column:3;grid-row:1;font-size:10px;font-weight:800;color:#315f49;background:#eaf5ed;border-radius:20px;padding:5px 7px;white-space:nowrap}
+.s140-assignee{grid-column:2/4;grid-row:2;text-align:right;font-size:11px;color:#526c5d;font-weight:700;overflow-wrap:anywhere}
+.s140-closing{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:13px 17px;background:#f7faf8}
+.s140-songs{margin:0;padding:0 17px 12px;color:#728078;font-size:10px}
+.s140-card .card-footer{margin:0;padding:10px 17px;border-top:1px solid #edf1ef}
+.preview-subhead{grid-column:1/-1;padding:8px 10px;margin-top:6px;background:#edf4f1;border-radius:7px;color:#315f49;font-size:11px;font-weight:800}
+.preview-part{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:10px;border:1px solid var(--line);border-radius:9px}
+.preview-part>strong{grid-column:1/-1;color:var(--petrol);font-size:12px}
+@media(max-width:650px){
+ .week-navigation{align-items:flex-start;flex-direction:column;padding:11px}
+ .week-navigation-range{width:100%;justify-content:space-between}
+ .week-navigation-actions{width:100%;justify-content:flex-end}
+ .week-label-wrap{flex:1;justify-content:center}
+ .week-label-wrap strong{font-size:12px}
+ .s140-band{padding:14px}
+ .s140-band strong{font-size:14px}
+ .s140-tech-grid{grid-template-columns:repeat(2,minmax(0,1fr));row-gap:10px}
+ .s140-opening,.s140-closing{gap:8px;padding:11px 13px}
+ .s140-section{padding:11px 13px}
+ .s140-part{grid-template-columns:22px minmax(0,1fr) auto}
+ .s140-part-title{font-size:11px}
+ .s140-assignee{font-size:10px}
+ .preview-part{grid-template-columns:1fr}
+}

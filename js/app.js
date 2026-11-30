@@ -46,10 +46,11 @@ function filteredForCount(category,subKey=null){
  return items.filter(i=>i.categoria===category&&inCurrentWeek(i)&&(!subKey||(subKey==="carrinho"?fieldType(i)==="carrinho":fieldType(i)!=="carrinho"))&&cardText(i).toLocaleLowerCase("pt-BR").includes(q)).length;
 }
 function groupCount(group){return group.categories.reduce((n,k)=>n+filteredForCount(k),0);}
+function subCount(key){if(key==="carrinho")return filteredForCount("campo","carrinho");if(key==="campo")return filteredForCount("campo","campo");return filteredForCount(key);}
 function updateWeekNavigation(){
  const nav=$("#week-navigation");if(!nav)return;const w=weekRange();
- $("#week-label").textContent="Sem. "+shortDate(w.start)+" – "+shortDate(w.end);
- $("#week-current").hidden=weekOffset!==0;$("#week-prev").disabled=allWeeks;$("#week-next").disabled=allWeeks;
+ $("#week-label").textContent=allWeeks?"Todas as semanas":"Sem. "+shortDate(w.start)+" – "+shortDate(w.end);
+ $("#week-current").hidden=weekOffset!==0||allWeeks;$("#week-prev").disabled=allWeeks;$("#week-next").disabled=allWeeks;
  $("#week-toggle").textContent=allWeeks?"Por semana":"Ver todas";nav.classList.toggle("all-weeks",allWeeks);
 }
 function seal(date,id){if(date===today())return '<span class="date-seal">HOJE</span>';const next=items.filter(x=>x.categoria===activeCategory&&x.data_evento>today()).sort((a,b)=>a.data_evento.localeCompare(b.data_evento))[0];if(next&&next.id===id)return '<span class="date-seal next">PRÓXIMO</span>';return "";}
@@ -108,7 +109,7 @@ function renderTabs(){
  let sub="";
  if(current?.sub){
   const options=activeGroup==="pregacao"?current.sub.filter(([key])=>key==="campo"?enabled.campo===true:(enabled.testemunho_publico===true||(enabled.testemunho_publico===undefined&&enabled.campo===true))):current.sub.filter(([key])=>current.categories.includes(key));
-  sub='<div class="sub-tabs" aria-label="Opções de '+current.label+'">'+options.map(([key,label])=>'<button type="button" class="sub-tab '+(key===activeSubcategory?"active":"")+'" data-subcategory="'+key+'">'+label+'</button>').join("")+'</div>';
+  sub='<div class="sub-tabs" aria-label="Opções de '+current.label+'">'+options.map(([key,label])=>'<button type="button" class="sub-tab '+(key===activeSubcategory?"active":"")+'" data-subcategory="'+key+'">'+label+' <span class="tab-count">'+subCount(key)+'</span></button>').join("")+'</div>';
  }
  $("#category-tabs").innerHTML='<div class="main-tabs">'+main+'</div>'+sub;
  $("#category-tabs").querySelectorAll("[data-group]").forEach(b=>b.addEventListener("click",()=>{activeGroup=b.dataset.group;activeSubcategory=null;renderTabs();render();}));

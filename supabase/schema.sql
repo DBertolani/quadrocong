@@ -275,6 +275,10 @@ begin
    v_chave:=v_chave||'|'||v_direcao;
   elsif p_categoria in ('campo','escalas') then
    v_chave:=v_chave||'|'||coalesce(v_hora,'')||'|'||v_tipo;
+   -- Saídas simultâneas em grupos diferentes precisam de chaves independentes.
+   if p_categoria='campo' then
+    v_chave:=v_chave||'|'||coalesce(v_item->'detalhes'->>'grupo_campo_id','');
+   end if;
   end if;
   perform pg_advisory_xact_lock(hashtextextended(v_chave,0));
   v_existing_id:=null;
@@ -285,6 +289,7 @@ begin
     or (p_categoria='fim_de_semana' and coalesce(nullif(lower(trim(p.detalhes->>'direcao')),''),'')=v_direcao)
     or (p_categoria in ('campo','escalas') and coalesce(nullif(trim(p.hora_evento),''),'')=coalesce(v_hora,'') and coalesce(nullif(trim(p.detalhes->>'tipo_campo'),''),'')=v_tipo)
    )
+   and (p_categoria<>'campo' or coalesce(p.detalhes->>'grupo_campo_id','')=coalesce(v_item->'detalhes'->>'grupo_campo_id',''))
   order by p.criado_em desc,p.id limit 1 for update;
   if v_existing_id is not null then
    update quadrocong.programacao_itens as p set hora_evento=v_hora,titulo=nullif(trim(v_item->>'titulo'),''), 

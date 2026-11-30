@@ -162,7 +162,7 @@ function extractPublishersFromProgram(){const found=new Map(),items=app().items|
    add(d.indicador_entrada,"mecanicas_indicador","publicador");
    add(d.indicador_auditorio,"mecanicas_indicador","publicador");
   }else if(cat==="campo"||cat==="testemunho_publico"){
-   add(d.dirigente,"dirigente_campo","servo_ministerial");
+   if(String(d.tipo_campo||"").toLowerCase()==="carrinho")add(d.dirigente,"testemunho_publico","campo");else add(d.dirigente,"dirigente_campo","servo_ministerial");
    add(d.publicadores_dupla,"testemunho_publico","campo");
    add(d.participantes||d.nomes||d.publicadores,"testemunho_publico","campo");
    if(d.subcategoria==="testemunho_publico"||d.tipo_campo==="testemunho_publico"||d.tipo_campo==="carrinho"){

@@ -9,7 +9,7 @@ const FIELDS={
 };
 const $=(s,root=document)=>root.querySelector(s);
 const supabase=window.supabase?.createClient&&SUPABASE_URL.startsWith("https://")&&SUPABASE_ANON_KEY.startsWith("ey")?window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY):null;
-let congregation=null,items=[],activeCategory=null,activeGroup=null,activeSubcategory=null;
+let congregation=null,items=[],activeCategory=null,activeGroup=null,activeSubcategory=null,weekOffset=0,allWeeks=false;
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const localDate=v=>{const a=String(v).split("-").map(Number);return new Date(a[0],a[1]-1,a[2]);};
 const dateText=v=>new Intl.DateTimeFormat("pt-BR",{weekday:"long",day:"2-digit",month:"long",year:"numeric"}).format(localDate(v));
@@ -33,6 +33,25 @@ function fieldLabel(i,key){
 }
 function groupTitle(i){return fieldType(i)==="carrinho"?"Testemunho Público — Carrinhos":"Arranjos de Campo";}
 function cardText(i){const d=i.detalhes||{};const p=[CATEGORIES[i.categoria],i.categoria==="campo"?groupTitle(i):"",dateText(i.data_evento),i.hora_evento?(i.categoria==="campo"&&fieldType(i)==="carrinho"?"Horário / Turno: ":"")+i.hora_evento:"",i.titulo];Object.entries(d).forEach(([k,v])=>{if(v&&k!=="tipo_campo")p.push(fieldLabel(i,k)+": "+v);});if(i.observacao)p.push(i.observacao);return p.filter(Boolean).join("\n");}
+function isoDate(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+function weekRange(offset=weekOffset,anchor=new Date()){
+ const start=new Date(anchor.getFullYear(),anchor.getMonth(),anchor.getDate()),day=(start.getDay()+6)%7;
+ start.setDate(start.getDate()-day+offset*7);const end=new Date(start);end.setDate(start.getDate()+6);
+ return {start:isoDate(start),end:isoDate(end)};
+}
+function shortDate(v){const d=localDate(v);return String(d.getDate()).padStart(2,"0")+"/"+String(d.getMonth()+1).padStart(2,"0");}
+function inCurrentWeek(i){if(allWeeks)return true;const w=weekRange();return i.data_evento>=w.start&&i.data_evento<=w.end;}
+function filteredForCount(category,subKey=null){
+ const q=$("#search-input").value.trim().toLocaleLowerCase("pt-BR");
+ return items.filter(i=>i.categoria===category&&inCurrentWeek(i)&&(!subKey||(subKey==="carrinho"?fieldType(i)==="carrinho":fieldType(i)!=="carrinho"))&&cardText(i).toLocaleLowerCase("pt-BR").includes(q)).length;
+}
+function groupCount(group){return group.categories.reduce((n,k)=>n+filteredForCount(k),0);}
+function updateWeekNavigation(){
+ const nav=$("#week-navigation");if(!nav)return;const w=weekRange();
+ $("#week-label").textContent="Sem. "+shortDate(w.start)+" – "+shortDate(w.end);
+ $("#week-current").hidden=weekOffset!==0;$("#week-prev").disabled=allWeeks;$("#week-next").disabled=allWeeks;
+ $("#week-toggle").textContent=allWeeks?"Por semana":"Ver todas";nav.classList.toggle("all-weeks",allWeeks);
+}
 function seal(date,id){if(date===today())return '<span class="date-seal">HOJE</span>';const next=items.filter(x=>x.categoria===activeCategory&&x.data_evento>today()).sort((a,b)=>a.data_evento.localeCompare(b.data_evento))[0];if(next&&next.id===id)return '<span class="date-seal next">PRÓXIMO</span>';return "";}
 function renderCard(i){
  const d=i.detalhes||{},mechanical=i.categoria==="designacoes_mecanicas";
@@ -44,17 +63,16 @@ function renderCard(i){
 }
 function render(){
  const q=$("#search-input").value.trim().toLocaleLowerCase("pt-BR");
- const shown=items.filter(i=>i.categoria===activeCategory&&
+ const shown=items.filter(i=>i.categoria===activeCategory&&inCurrentWeek(i)&&
   (activeGroup!=="pregacao"||(activeSubcategory==="carrinho"?fieldType(i)==="carrinho":fieldType(i)!=="carrinho"))&&
   cardText(i).toLocaleLowerCase("pt-BR").includes(q));
  if(activeCategory!=="campo"){$("#program-list").innerHTML='<div class="program-grid">'+shown.map(renderCard).join("")+'</div>';}
  else {
-  const regular=shown.filter(i=>fieldType(i)!=="carrinho"),carts=shown.filter(i=>fieldType(i)==="carrinho");
-  const both=regular.length>0&&carts.length>0;
+  const regular=shown.filter(i=>fieldType(i)!=="carrinho"),carts=shown.filter(i=>fieldType(i)==="carrinho"),both=regular.length>0&&carts.length>0;
   const section=(title,icon,list)=>list.length?'<section class="field-group"><h2 class="field-group-title"><i class="fa-solid '+icon+'"></i>'+title+'</h2><div class="program-grid">'+list.map(renderCard).join("")+'</div></section>':"";
   $("#program-list").innerHTML='<div class="field-groups '+(both?'two-groups':'single-group')+'">'+section("Arranjos de Campo","fa-person-walking",regular)+section("Testemunho Público — Carrinhos","fa-cart-shopping",carts)+'</div>';
  }
- $("#empty-state").hidden=shown.length>0;
+ $("#empty-state").hidden=shown.length>0;updateWeekNavigation();
 }
 function renderTabs(){
  const enabled=congregation.abas_ativas||{};
@@ -74,7 +92,7 @@ function renderTabs(){
    activeSubcategory=activeCategory;
   }else{activeCategory=current.categories[0];activeSubcategory=null;}
  }
- const main=groups.map(g=>'<button type="button" class="tab-button main-tab '+(g.id===activeGroup?"active":"")+'" data-group="'+g.id+'">'+g.label+'</button>').join("");
+ const main=groups.map(g=>'<button type="button" class="tab-button main-tab '+(g.id===activeGroup?"active":"")+'" data-group="'+g.id+'">'+g.label+' <span class="tab-count">'+groupCount(g)+'</span></button>').join("");
  let sub="";
  if(current?.sub){
   const options=activeGroup==="pregacao"?current.sub.filter(([key])=>key==="campo"?enabled.campo===true:(enabled.testemunho_publico===true||(enabled.testemunho_publico===undefined&&enabled.campo===true))):current.sub.filter(([key])=>current.categories.includes(key));
@@ -93,7 +111,11 @@ async function openCongregation(code){
  }catch(e){showEntry();notify(e.message||"Não foi possível carregar a programação.");}finally{loading(false);}
 }
 document.addEventListener("click",e=>{const b=e.target.closest("[data-share]");if(!b)return;const i=items.find(x=>x.id===b.dataset.share);if(i)window.open("https://wa.me/?text="+encodeURIComponent(congregation.nome+"\n"+cardText(i)),"_blank","noopener,noreferrer");});
-$("#search-input").addEventListener("input",render);
+$("#search-input").addEventListener("input",()=>{renderTabs();render();});
+$("#week-prev").addEventListener("click",()=>{weekOffset--;renderTabs();render();});
+$("#week-next").addEventListener("click",()=>{weekOffset++;renderTabs();render();});
+$("#week-today").addEventListener("click",()=>{weekOffset=0;allWeeks=false;renderTabs();render();});
+$("#week-toggle").addEventListener("click",()=>{allWeeks=!allWeeks;weekOffset=0;renderTabs();render();});
 $("#code-form").addEventListener("submit",e=>{e.preventDefault();const c=$("#congregation-code").value.trim().toLowerCase();if(c){const url=new URL(location.href);url.searchParams.set("c",c);history.replaceState({},"",url);openCongregation(c);}});
 $("#open-admin").addEventListener("click",()=>{$("#admin-code").value=getCode();$("#admin-dialog").showModal();});
 $("#close-admin").addEventListener("click",()=>$("#admin-dialog").close());

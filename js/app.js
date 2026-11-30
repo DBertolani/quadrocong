@@ -129,16 +129,19 @@ function indicatorFromDetails(details,key){
  const source=details.indicadores;
  if(Array.isArray(source)){
   const found=source.find(entry=>{
-   const label=normalizeSubcategory(firstMeetingValue(entry?.tipo,entry?.indicador,entry?.funcao,entry?.cargo,entry?.label));
+   const label=normalizeSubcategory(typeof entry==="string"?entry:firstMeetingValue(entry?.tipo,entry?.indicador,entry?.funcao,entry?.cargo,entry?.label));
    return label.includes(key==="entrada"?"entrada":"auditorio");
   });
-  if(found)return firstMeetingValue(found.nome,found.designado,found.titular,found.estudante,found.responsavel,found.valor);
+  if(found){
+   if(typeof found==="string"){const match=found.match(/[:=-]\\s*(.+)$/);return match?match[1].trim():"";}
+   return firstMeetingValue(found.nome,found.designado,found.titular,found.estudante,found.responsavel,found.valor);
+  }
   return "";
  }
  if(source&&typeof source==="object")return firstMeetingValue(source[key],source[key==="auditorio"?"auditório":"entrada"]);
  if(typeof source==="string"){
   const label=key==="entrada"?"entrada":"(?:auditorio|audit[oó]rio)";
-  const match=source.match(new RegExp(label+"\\\\s*[:=-]\\\\s*([^;|\\\\n]+)","i"));
+  const match=source.match(new RegExp(label+"\\s*[:=-]\\s*([^;|\\n]+)","i"));
   return match?match[1].trim():"";
  }
  return "";

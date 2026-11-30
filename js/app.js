@@ -164,7 +164,7 @@ $("#week-today").addEventListener("click",()=>{periodOffset=0;renderTabs();rende
 $("#period-week").addEventListener("click",()=>{if(periodMode!=="week"){periodMode="week";periodOffset=0;renderTabs();render();}});
 $("#period-month").addEventListener("click",()=>{if(periodMode!=="month"){periodMode="month";periodOffset=0;renderTabs();render();}});
 const FONT_SCALE_KEY="quadrocong-font-scale";
-function applyFontScale(v){const a=[16,18,20,22],n=a.reduce((b,x)=>Math.abs(x-Number(v))<Math.abs(b-Number(v))?x:b,16);document.documentElement.style.fontSize=n+"px";document.documentElement.dataset.fontSize=String(n);try{localStorage.setItem(FONT_SCALE_KEY,String(n));}catch(_){}$("#font-decrease").disabled=n===16;$("#font-increase").disabled=n===22;}
+function applyFontScale(v){const a=[16,18,20,22],n=a.reduce((b,x)=>Math.abs(x-Number(v))<Math.abs(b-Number(v))?x:b,16);document.documentElement.style.fontSize=n+"px";document.documentElement.style.setProperty("--font-scale",String(n/16));document.documentElement.dataset.fontSize=String(n);try{localStorage.setItem(FONT_SCALE_KEY,String(n));}catch(_){}$("#font-decrease").disabled=n===16;$("#font-increase").disabled=n===22;}
 let savedFontScale=16;try{savedFontScale=Number(localStorage.getItem(FONT_SCALE_KEY))||16;if(savedFontScale<16)savedFontScale=Math.round(16*savedFontScale);}catch(_){}applyFontScale(savedFontScale);
 $("#font-decrease").addEventListener("click",()=>applyFontScale(Math.max(16,Number(document.documentElement.dataset.fontSize||16)-2)));
 $("#font-increase").addEventListener("click",()=>applyFontScale(Math.min(22,Number(document.documentElement.dataset.fontSize||16)+2)));

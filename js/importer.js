@@ -1,4 +1,4 @@
-import "./app.js?v=etapa2-config-publicadores-20261130";
+import "./app.js?v=etapa2-ux-menu-salvamento-20261130-r2";
 import { GOOGLE_CLIENT_ID } from "./config.js";
 const $=s=>document.querySelector(s);
 let deps=null,rows=[],busy=false,googleAccessToken="",googleTokenExpiresAt=0,googleTokenClient=null;
@@ -877,19 +877,14 @@ function initImporter(options){
  const invalid=rows.map((item,index)=>({item,index})).filter(({item})=>!validISODate(item.data_evento));
  if(invalid.length){
   const headings=[];
-  invalid.forEach(({index})=>{
-   const card=$("#preview-cards").querySelector('[data-row="'+index+'"]'),dateInput=card?.querySelector('[data-key="data_evento"]'),heading=card?.querySelector(".preview-card-head span")?.textContent||"Registro "+(index+1);
-   headings.push(heading);
-   if(dateInput){dateInput.classList.add("import-date-invalid");dateInput.setAttribute("aria-invalid","true");dateInput.style.border="2px solid #d94b3d";dateInput.style.boxShadow="0 0 0 3px rgba(217,75,61,.15)";}
-  });
-  const first=invalid[0],firstCard=$("#preview-cards").querySelector('[data-row="'+first.index+'"]'),firstInput=firstCard?.querySelector('[data-key="data_evento"]');
-  if(firstInput){firstInput.scrollIntoView({behavior:"smooth",block:"center"});firstInput.focus({preventScroll:true});}
+  invalid.forEach(({index})=>{const card=$("#preview-cards").querySelector('[data-row="'+index+'"]'),dateInput=card?.querySelector('[data-key="data_evento"]'),heading=card?.querySelector(".preview-card-head span")?.textContent||"Registro "+(index+1);headings.push(heading);if(dateInput){dateInput.classList.add("import-date-invalid");dateInput.setAttribute("aria-invalid","true");dateInput.style.border="2px solid #d94b3d";dateInput.style.boxShadow="0 0 0 3px rgba(217,75,61,.15)";}});
+  const first=invalid[0],firstCard=$("#preview-cards").querySelector('[data-row="'+first.index+'"]'),firstInput=firstCard?.querySelector('[data-key="data_evento"]');if(firstInput){firstInput.scrollIntoView({behavior:"smooth",block:"center"});firstInput.focus({preventScroll:true});}
   return fail("Data vazia ou inválida em: "+headings.join(", ")+". Informe as datas indicadas antes de publicar.");
  }
- busy=true;$("#publish-import").disabled=true;$("#import-error").hidden=true;
- try{const c=deps.getCredentials();const n=await deps.rpc("quadrocong_salvar_lote",{p_codigo:c.codigo,p_pin:c.pin,p_categoria:cat(),p_itens:rows});await deps.app().reload();deps.app().notify((n||rows.length)+" programação(ões) salva(s), sem criar duplicatas.");rows=[];render();$("#importer-dialog").close();}
- catch(e){fail(e.message||"Não foi possível publicar.");}
- finally{busy=false;$("#publish-import").disabled=false;}
+ const button=$("#publish-import"),original=button.innerHTML;busy=true;button.disabled=true;button.textContent="Salvando...";$("#import-error").hidden=true;
+ try{const c=deps.getCredentials();const n=await deps.rpc("quadrocong_salvar_lote",{p_codigo:c.codigo,p_pin:c.pin,p_categoria:cat(),p_itens:rows});await deps.app().reload();deps.feedback?.("✓ "+(n||rows.length)+" programação(ões) publicadas com sucesso!","success",3500);button.textContent="✓ Salvo!";rows=[];render();$("#importer-dialog").close();setTimeout(()=>{button.innerHTML=original;button.disabled=false;},2000);}
+ catch(e){fail(e.message||"Não foi possível publicar.");deps.feedback?.("⚠ "+(e.message||"Não foi possível publicar."),"error",6000);button.innerHTML=original;button.disabled=false;}
+ finally{busy=false;}
 });
-}
+}}
 export {initImporter};

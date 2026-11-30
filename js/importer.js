@@ -886,5 +886,5 @@ function initImporter(options){
  catch(e){fail(e.message||"Não foi possível publicar.");deps.feedback?.("⚠ "+(e.message||"Não foi possível publicar."),"error",6000);button.innerHTML=original;button.disabled=false;}
  finally{busy=false;}
 });
-}}
+}
 export {initImporter};

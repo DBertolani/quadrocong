@@ -133,3 +133,116 @@ input,select,textarea{border-color:#d7e2e7;border-radius:11px}
  .s140-assignee{font-size:10px}
  .preview-part{grid-template-columns:1fr}
 }
+
+
+/* Cartão S-140 compacto: hierarquia e cores das três seções */
+.s140-card{padding:0;overflow:hidden}
+.s140-band{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 13px;background:linear-gradient(110deg,#176747,#23875c);color:#fff}
+.s140-band>div{display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 10px;min-width:0}
+.s140-band strong{font-size:14px;line-height:1.2}
+.s140-band span{font-size:10px;opacity:.94}
+.s140-band>b{font-size:15px;white-space:nowrap}
+.s140-tech-strip{display:flex;align-items:center;flex-wrap:wrap;gap:4px 13px;padding:6px 12px;background:#f2f7f5;border-bottom:1px solid #e3ece7}
+.s140-tech-chip{font-size:10px;color:#62766c;white-space:nowrap}
+.s140-tech-chip strong{font-size:10px;color:#294b3c;font-weight:700}
+.s140-opening{display:grid;grid-template-columns:1fr;gap:0;padding:0 12px;border-bottom:1px solid #edf1ef}
+.s140-opening>div{display:flex;align-items:center;gap:6px;min-height:27px}
+.s140-prayer{padding:4px 7px;background:#fff8e8;border-radius:5px}
+.s140-prayer span{font-size:10px;color:#87651f}
+.s140-prayer strong{font-size:11px;color:#604c25}
+.s140-president{justify-content:space-between;border-bottom:1px solid #edf1ef}
+.s140-president span{font-size:9px;font-weight:800;letter-spacing:.4px;color:#718096}
+.s140-president strong{font-size:12px;color:#24618a}
+.s140-sections{padding:0 12px}
+.s140-section{padding:7px 0 5px;border-bottom:1px solid #edf1ef}
+.s140-section h4{display:flex;align-items:center;gap:6px;margin:0 0 3px;padding:0 0 4px;background:none;border-radius:0;border-bottom:1px solid #e7edef;font-size:9px;letter-spacing:.45px;color:var(--section-color)}
+.s140-section h4 span{font-size:13px}
+.s140-tesouros{--section-color:#2a6b77}
+.s140-ministerio{--section-color:#b98216}
+.s140-vida_crista{--section-color:#942926}
+.s140-part{display:flex;align-items:center;gap:5px;min-height:25px;padding:3px 0;border-bottom:1px solid #f2f4f4;min-width:0}
+.s140-part:last-child{border-bottom:0}
+.s140-number{flex:0 0 17px;width:17px;height:17px;display:grid;place-items:center;border-radius:5px;background:#edf3ef;color:var(--section-color);font-size:9px;font-weight:800}
+.s140-part-title{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:10px;line-height:1.2;color:#34463e}
+.s140-part-meta{flex:0 0 auto;display:flex;align-items:center;gap:5px;white-space:nowrap}
+.s140-duration{font-size:9px;font-weight:800;color:#526c5d;background:#edf4ef;border-radius:12px;padding:3px 5px}
+.s140-assignee{font-size:10px;color:#24618a;font-weight:800}
+.s140-assignee-extra{font-size:9px;color:#8a969e}
+.s140-closing{display:grid;grid-template-columns:1fr;gap:0;padding:5px 12px;background:#f7faf8}
+.s140-comments,.s140-final-prayer{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:24px}
+.s140-comments span,.s140-final-prayer span{font-size:10px;color:#687a71}
+.s140-comments strong{font-size:10px;color:#315f49;background:#eaf5ed;border-radius:12px;padding:3px 7px}
+.s140-final-prayer strong{font-size:10px;color:#24618a}
+.s140-songs{margin:0;padding:2px 0 1px;color:#728078;font-size:9px}
+.s140-card .card-footer{margin:0;padding:5px 12px;border-top:1px solid #edf1ef}
+.s140-card .share-button{padding:3px;font-size:10px}
+/* Navegação Semana/Mês */
+.period-mode{display:inline-flex;padding:3px;background:#edf3f5;border-radius:9px;gap:2px}
+.week-navigation-actions .period-mode button{border:0;background:transparent;padding:6px 10px;border-radius:7px;color:#61717b}
+.week-navigation-actions .period-mode button.active{background:#fff;color:var(--petrol);box-shadow:0 1px 4px #123b4a18}
+.week-navigation-actions .period-mode button[aria-pressed="true"]{font-weight:800}
+@media(max-width:640px){
+ .app-shell{padding:0 9px}
+ .topbar{height:48px}
+ .brand{font-size:17px;gap:7px}
+ .brand-mark{width:29px;height:29px;border-radius:9px;font-size:13px}
+ .lock-button{width:33px;height:33px;border-radius:9px}
+ main{padding:9px 0 14px}
+ .congregation-heading{margin:3px 0 8px;gap:4px;flex-direction:row;align-items:center}
+ .congregation-heading .eyebrow{font-size:8px;margin:0 0 2px;letter-spacing:1px}
+ .congregation-heading h1{font-size:18px;letter-spacing:-.4px}
+ .congregation-heading .muted{font-size:10px;margin:1px 0}
+ .live-indicator{font-size:8px;padding:5px 7px}
+ .toolbar{padding:6px 8px;margin-bottom:7px;border-radius:10px}
+ .search-box{gap:7px;padding:0 5px}
+ .search-box input{font-size:11px;padding:5px 0}
+ .category-tabs{padding-top:5px}
+ .main-tabs{gap:4px;padding:0 0 3px;overflow-x:auto;flex-wrap:nowrap}
+ .main-tab{padding:7px 8px;font-size:9px;letter-spacing:0;border-radius:8px;white-space:nowrap}
+ .tab-count{min-width:15px;height:15px;font-size:8px;margin-left:2px;padding:0 3px}
+ .sub-tabs{gap:4px;padding-top:5px;margin-top:2px;flex-wrap:nowrap}
+ .sub-tab{padding:6px 8px;font-size:9px;border-radius:7px;white-space:nowrap}
+ .week-navigation{display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:5px;padding:5px 6px;margin:0 0 8px;border-radius:10px}
+ .week-navigation-range{width:auto;flex:1;gap:4px;justify-content:space-between;min-width:0}
+ .week-arrow{width:27px;height:27px;flex:0 0 27px;border-radius:7px;font-size:10px}
+ .week-label-wrap{flex:1;gap:4px;justify-content:center;flex-wrap:wrap}
+ .week-label-wrap strong{font-size:10px}
+ .week-current{font-size:7px;padding:3px 5px;letter-spacing:.2px}
+ .week-navigation-actions{width:auto;gap:4px;flex:0 0 auto}
+ .week-navigation-actions button{padding:6px 7px;font-size:9px}
+ .week-navigation-actions #week-today{padding:6px 7px}
+ .period-mode{padding:2px;border-radius:7px}
+ .week-navigation-actions .period-mode button{padding:5px 6px;font-size:9px}
+ .program-grid{grid-template-columns:1fr;gap:8px}
+ .program-card{padding:12px}
+ .s140-card{padding:0}
+ .s140-band{padding:7px 10px}
+ .s140-band strong{font-size:12px}
+ .s140-band span{font-size:9px}
+ .s140-band>b{font-size:13px}
+ .s140-tech-strip{gap:3px 9px;padding:4px 9px}
+ .s140-tech-chip,.s140-tech-chip strong{font-size:9px}
+ .s140-opening{padding:0 9px}
+ .s140-prayer,.s140-president{min-height:24px!important}
+ .s140-prayer span,.s140-prayer strong{font-size:9px}
+ .s140-president span{font-size:8px}
+ .s140-president strong{font-size:10px}
+ .s140-sections{padding:0 9px}
+ .s140-section{padding:5px 0 3px}
+ .s140-section h4{font-size:8px;padding-bottom:3px;margin-bottom:2px}
+ .s140-section h4 span{font-size:11px}
+ .s140-part{min-height:22px;gap:4px;padding:2px 0}
+ .s140-number{flex-basis:15px;width:15px;height:15px;font-size:8px}
+ .s140-part-title{font-size:9px}
+ .s140-part-meta{gap:3px}
+ .s140-duration{font-size:8px;padding:2px 4px}
+ .s140-assignee{font-size:9px}
+ .s140-assignee-extra{font-size:8px}
+ .s140-closing{padding:3px 9px}
+ .s140-comments,.s140-final-prayer{min-height:21px}
+ .s140-comments span,.s140-final-prayer span,.s140-comments strong,.s140-final-prayer strong{font-size:9px}
+ .s140-songs{font-size:8px}
+ .s140-card .card-footer{padding:3px 9px}
+ footer{padding:8px 0 10px;font-size:8px;line-height:1.35}
+ footer p:last-child{display:none}
+}

@@ -9,7 +9,7 @@ const FIELDS={
 };
 const $=(s,root=document)=>root.querySelector(s);
 const supabase=window.supabase?.createClient&&SUPABASE_URL.startsWith("https://")&&SUPABASE_ANON_KEY.startsWith("ey")?window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY):null;
-let congregation=null,items=[],activeCategory=null,activeGroup=null,activeSubcategory=null,weekOffset=0,allWeeks=false;
+let congregation=null,items=[],activeCategory=null,activeGroup=null,activeSubcategory=null,periodOffset=0,periodMode="week";
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const localDate=v=>{const a=String(v).split("-").map(Number);return new Date(a[0],a[1]-1,a[2]);};
 const dateText=v=>new Intl.DateTimeFormat("pt-BR",{weekday:"long",day:"2-digit",month:"long",year:"numeric"}).format(localDate(v));
@@ -34,13 +34,18 @@ function fieldLabel(i,key){
 function groupTitle(i){return fieldType(i)==="carrinho"?"Testemunho Público — Carrinhos":"Arranjos de Campo";}
 function cardText(i){const d=i.detalhes||{};const p=[CATEGORIES[i.categoria],i.categoria==="campo"?groupTitle(i):"",dateText(i.data_evento),i.hora_evento?(i.categoria==="campo"&&fieldType(i)==="carrinho"?"Horário / Turno: ":"")+i.hora_evento:"",i.titulo];Object.entries(d).forEach(([k,v])=>{if(v&&k!=="tipo_campo")p.push(fieldLabel(i,k)+": "+v);});if(i.observacao)p.push(i.observacao);return p.filter(Boolean).join("\n");}
 function isoDate(d){return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
-function weekRange(offset=weekOffset,anchor=new Date()){
+function weekRange(offset=periodOffset,anchor=new Date()){
  const start=new Date(anchor.getFullYear(),anchor.getMonth(),anchor.getDate()),day=(start.getDay()+6)%7;
  start.setDate(start.getDate()-day+offset*7);const end=new Date(start);end.setDate(start.getDate()+6);
  return {start:isoDate(start),end:isoDate(end)};
 }
+function monthRange(offset=periodOffset,anchor=new Date()){
+ const start=new Date(anchor.getFullYear(),anchor.getMonth()+offset,1),end=new Date(start.getFullYear(),start.getMonth()+1,0);
+ return {start:isoDate(start),end:isoDate(end)};
+}
+function currentRange(){return periodMode==="month"?monthRange():weekRange();}
 function shortDate(v){const d=localDate(v);return String(d.getDate()).padStart(2,"0")+"/"+String(d.getMonth()+1).padStart(2,"0");}
-function inCurrentWeek(i){if(allWeeks)return true;const w=weekRange();return i.data_evento>=w.start&&i.data_evento<=w.end;}
+function inCurrentWeek(i){const r=currentRange();return i.data_evento>=r.start&&i.data_evento<=r.end;}
 function filteredForCount(category,subKey=null){
  const q=$("#search-input").value.trim().toLocaleLowerCase("pt-BR");
  return items.filter(i=>i.categoria===category&&inCurrentWeek(i)&&(!subKey||(subKey==="carrinho"?fieldType(i)==="carrinho":fieldType(i)!=="carrinho"))&&cardText(i).toLocaleLowerCase("pt-BR").includes(q)).length;
@@ -48,21 +53,48 @@ function filteredForCount(category,subKey=null){
 function groupCount(group){if(group.id==="pregacao"){const enabled=congregation?.abas_ativas||{};return (enabled.campo===true?subCount("campo"):0)+((enabled.testemunho_publico===true||(enabled.testemunho_publico===undefined&&enabled.campo===true))?subCount("carrinho"):0);}return group.categories.reduce((n,k)=>n+filteredForCount(k),0);}
 function subCount(key){if(key==="carrinho")return filteredForCount("campo","carrinho");if(key==="campo")return filteredForCount("campo","campo");return filteredForCount(key);}
 function updateWeekNavigation(){
- const nav=$("#week-navigation");if(!nav)return;const w=weekRange();
- $("#week-label").textContent=allWeeks?"Todas as semanas":"Sem. "+shortDate(w.start)+" – "+shortDate(w.end);
- $("#week-current").hidden=weekOffset!==0||allWeeks;$("#week-prev").disabled=allWeeks;$("#week-next").disabled=allWeeks;
- $("#week-toggle").textContent=allWeeks?"Por semana":"Ver todas";nav.classList.toggle("all-weeks",allWeeks);
+ const nav=$("#week-navigation");if(!nav)return;
+ const range=currentRange(),now=new Date(),currentStart=periodMode==="month"?isoDate(new Date(now.getFullYear(),now.getMonth(),1)):weekRange(0).start;
+ const selectedStart=range.start;
+ const isCurrent=selectedStart===currentStart;
+ $("#week-label").textContent=periodMode==="month"
+  ?new Intl.DateTimeFormat("pt-BR",{month:"long",year:"numeric"}).format(localDate(range.start)).replace(/^./,c=>c.toLocaleUpperCase("pt-BR"))
+  :"Sem. "+shortDate(range.start)+" – "+shortDate(range.end);
+ $("#week-current").textContent=isCurrent?(periodMode==="month"?"este mês":"esta semana"):(periodMode==="month"?(range.start<currentStart?"mês passado":"próximo mês"):(range.start<currentStart?"semana passada":"próxima semana"));
+ $("#week-current").hidden=false;
+ $("#period-week").classList.toggle("active",periodMode==="week");
+ $("#period-month").classList.toggle("active",periodMode==="month");
+ $("#period-week").setAttribute("aria-pressed",String(periodMode==="week"));
+ $("#period-month").setAttribute("aria-pressed",String(periodMode==="month"));
+ nav.classList.toggle("month-mode",periodMode==="month");
 }
 function seal(date,id){if(date===today())return '<span class="date-seal">HOJE</span>';const next=items.filter(x=>x.categoria===activeCategory&&x.data_evento>today()).sort((a,b)=>a.data_evento.localeCompare(b.data_evento))[0];if(next&&next.id===id)return '<span class="date-seal next">PRÓXIMO</span>';return "";}
 function renderS140Card(i){
  const d=i.detalhes||{},date=new Intl.DateTimeFormat("pt-BR",{weekday:"long",day:"2-digit",month:"2-digit"}).format(localDate(i.data_evento));
  const dateLabel=date.charAt(0).toLocaleUpperCase("pt-BR")+date.slice(1);
- const tech=[["Vídeo",d.video],["Câmera",d.camera],["Indicador Entrada",d.indicador_entrada],["Indicador Auditório",d.indicador_auditorio]];
- const techHtml=tech.map(([label,value])=>'<div class="s140-tech-item"><span>'+label+'</span><strong>'+esc(value||"—")+'</strong></div>').join("");
- const sections=[["tesouros","TESOUROS DA PALAVRA DE DEUS"],["ministerio","FAÇA SEU MELHOR NO MINISTÉRIO"],["vida_crista","NOSSA VIDA CRISTÃ"]];
- const partsHtml=sections.map(([key,label])=>{const parts=(d.partes||[]).filter(p=>p.secao===key);return parts.length?'<section class="s140-section s140-'+key+'"><h4>'+label+'</h4>'+parts.map(p=>'<div class="s140-part"><span class="s140-number">'+p.numero+'</span><span class="s140-part-title">'+esc(p.titulo)+'</span><span class="s140-duration">'+esc(p.duracao)+' min.</span><strong class="s140-assignee">'+esc(p.designado||"A definir")+'</strong></div>').join("")+'</section>':"";}).join("");
- const songLine=[d.cantico_inicial?"Cântico inicial "+d.cantico_inicial:"",d.cantico_meio?"Cântico intermediário "+d.cantico_meio:"",d.cantico_final?"Cântico final "+d.cantico_final:""].filter(Boolean).join(" · ");
- return '<article class="program-card card s140-card"><div class="s140-band"><div><strong>'+esc(dateLabel)+'</strong><span>Leitura da Bíblia: '+esc(d.leitura_biblica||"Não informada")+'</span></div><b>'+esc(i.hora_evento||"19:00")+'h</b></div><div class="s140-tech-grid">'+techHtml+'</div><div class="s140-opening"><div><span>Oração inicial</span><strong>'+esc(d.oracao_inicial||"—")+'</strong></div><div><span>Presidente</span><strong>'+esc(d.presidente||"—")+'</strong></div></div>'+partsHtml+'<div class="s140-closing"><div><span>Comentários finais</span><strong>'+esc(d.comentarios_finais_duracao||"3")+' min.</strong></div><div><span>Oração final</span><strong>'+esc(d.oracao_final||"—")+'</strong></div></div>'+(songLine?'<p class="s140-songs">'+esc(songLine)+'</p>':"")+'<div class="card-footer"><button class="share-button" type="button" data-share="'+esc(i.id)+'"><i class="fa-brands fa-whatsapp"></i> Compartilhar programação da semana</button></div></article>';
+ const tech=[["Vídeo",d.video],["Câmera",d.camera],["Entrada",d.indicador_entrada],["Auditório",d.indicador_auditorio]].filter(([,v])=>v);
+ const techHtml=tech.map(([label,value])=>'<span class="s140-tech-chip"><span>'+label+':</span> <strong>'+esc(Array.isArray(value)?value.join(" / "):value)+'</strong></span>').join("");
+ const sections=[
+  ["tesouros","💎","TESOUROS DA PALAVRA DE DEUS"],
+  ["ministerio","🌾","FAÇA SEU MELHOR NO MINISTÉRIO"],
+  ["vida_crista","🐑","NOSSA VIDA CRISTÃ"]
+ ];
+ const assigneeHtml=value=>{
+  const names=String(value||"A definir").split("/").map(x=>x.trim()).filter(Boolean);
+  if(names.length>1)return '<strong class="s140-assignee">'+esc(names[0])+'</strong><span class="s140-assignee-extra"> / '+esc(names.slice(1).join(" / "))+'</span>';
+  return '<strong class="s140-assignee">'+esc(names[0]||"A definir")+'</strong>';
+ };
+ const partsHtml=sections.map(([key,icon,label])=>{
+  const parts=(d.partes||[]).filter(p=>p.secao===key);
+  return parts.length?'<section class="s140-section s140-'+key+'"><h4><span>'+icon+'</span>'+label+'</h4>'+parts.map(p=>'<div class="s140-part"><span class="s140-number">'+esc(p.numero)+'</span><span class="s140-part-title" title="'+esc(p.titulo)+'">'+esc(p.titulo)+'</span><span class="s140-part-meta"><span class="s140-duration">'+esc(p.duracao)+' min</span>'+assigneeHtml(p.designado)+'</span></div>').join("")+'</section>':"";
+ }).join("");
+ const songLine=[d.cantico_inicial,d.cantico_meio,d.cantico_final].filter(Boolean).join(" • ");
+ return '<article class="program-card card s140-card"><div class="s140-band"><div><strong>'+esc(dateLabel)+'</strong><span>Leitura da Bíblia: '+esc(d.leitura_biblica||"Não informada")+'</span></div><b>'+esc(i.hora_evento||"19:00")+'h</b></div>'+
+  (techHtml?'<div class="s140-tech-strip">'+techHtml+'</div>':"")+
+  '<div class="s140-opening"><div class="s140-prayer"><span>🙏 Oração inicial:</span><strong>'+esc(d.oracao_inicial||"—")+'</strong></div><div class="s140-president"><span>👤 PRESIDENTE</span><strong>'+esc(d.presidente||"—")+'</strong></div></div>'+
+  '<div class="s140-sections">'+partsHtml+'</div>'+
+  '<div class="s140-closing"><div class="s140-comments"><span>Comentários finais</span><strong>'+esc(d.comentarios_finais_duracao||"3")+' min</strong></div><div class="s140-final-prayer"><span>🙏 Oração final:</span><strong>'+esc(d.oracao_final||"—")+'</strong></div>'+(songLine?'<p class="s140-songs">Cânticos: '+esc(songLine)+'</p>':"")+'</div>'+
+  '<div class="card-footer"><button class="share-button" type="button" data-share="'+esc(i.id)+'"><i class="fa-brands fa-whatsapp"></i> Compartilhar programação da semana</button></div></article>';
 }
 function renderCard(i){
  const d=i.detalhes||{};
@@ -138,10 +170,11 @@ function formatMeetingShare(i){
 }
 document.addEventListener("click",e=>{const b=e.target.closest("[data-share]");if(!b)return;const i=items.find(x=>x.id===b.dataset.share);if(i)window.open("https://wa.me/?text="+encodeURIComponent(congregation.nome+"\n"+shareText(i)),"_blank","noopener,noreferrer");});
 $("#search-input").addEventListener("input",()=>{renderTabs();render();});
-$("#week-prev").addEventListener("click",()=>{weekOffset--;renderTabs();render();});
-$("#week-next").addEventListener("click",()=>{weekOffset++;renderTabs();render();});
-$("#week-today").addEventListener("click",()=>{weekOffset=0;allWeeks=false;renderTabs();render();});
-$("#week-toggle").addEventListener("click",()=>{allWeeks=!allWeeks;weekOffset=0;renderTabs();render();});
+$("#week-prev").addEventListener("click",()=>{periodOffset--;renderTabs();render();});
+$("#week-next").addEventListener("click",()=>{periodOffset++;renderTabs();render();});
+$("#week-today").addEventListener("click",()=>{periodOffset=0;renderTabs();render();});
+$("#period-week").addEventListener("click",()=>{if(periodMode!=="week"){periodMode="week";periodOffset=0;renderTabs();render();}});
+$("#period-month").addEventListener("click",()=>{if(periodMode!=="month"){periodMode="month";periodOffset=0;renderTabs();render();}});
 $("#code-form").addEventListener("submit",e=>{e.preventDefault();const c=$("#congregation-code").value.trim().toLowerCase();if(c){const url=new URL(location.href);url.searchParams.set("c",c);history.replaceState({},"",url);openCongregation(c);}});
 $("#open-admin").addEventListener("click",()=>{$("#admin-code").value=getCode();$("#admin-dialog").showModal();});
 $("#close-admin").addEventListener("click",()=>$("#admin-dialog").close());

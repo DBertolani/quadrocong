@@ -9,7 +9,7 @@
   <title>QuadroCong</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="css/style.css?v=week-s140-20261130d">
+  <link rel="stylesheet" href="css/style.css?v=compact-mwb-month-20261130a">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -37,7 +37,7 @@
     }, true);
   </script>
   <!-- admin.js importa app.js; manter um único ponto de entrada evita executar o app duas vezes. -->
-  <script type="module" src="js/admin.js?v=week-s140-20261130d"></script>
+  <script type="module" src="js/admin.js?v=compact-mwb-month-20261130a"></script>
 </head>
 <body>
   <div class="app-shell">
@@ -67,9 +67,9 @@
           <label class="search-box"><i class="fa-solid fa-magnifying-glass"></i><input id="search-input" type="search" placeholder="Buscar nome, atividade ou local..." aria-label="Buscar na programação"></label>
           <nav id="category-tabs" class="category-tabs" aria-label="Categorias da programação"></nav>
         </div>
-        <nav id="week-navigation" class="week-navigation card" aria-label="Navegação por semana">
-          <div class="week-navigation-range"><button id="week-prev" class="week-arrow" type="button" aria-label="Semana anterior"><i class="fa-solid fa-chevron-left"></i></button><div class="week-label-wrap"><strong id="week-label">Semana atual</strong><span id="week-current" class="week-current">esta semana</span></div><button id="week-next" class="week-arrow" type="button" aria-label="Próxima semana"><i class="fa-solid fa-chevron-right"></i></button></div>
-          <div class="week-navigation-actions"><button id="week-today" type="button">Hoje</button><button id="week-toggle" type="button">Ver todas</button></div>
+        <nav id="week-navigation" class="week-navigation card" aria-label="Navegação por período">
+          <div class="week-navigation-range"><button id="week-prev" class="week-arrow" type="button" aria-label="Período anterior"><i class="fa-solid fa-chevron-left"></i></button><div class="week-label-wrap"><strong id="week-label">Semana atual</strong><span id="week-current" class="week-current">esta semana</span></div><button id="week-next" class="week-arrow" type="button" aria-label="Próximo período"><i class="fa-solid fa-chevron-right"></i></button></div>
+          <div class="week-navigation-actions"><button id="week-today" type="button">Hoje</button><div class="period-mode" role="group" aria-label="Modo de visualização"><button id="period-week" class="active" type="button" aria-pressed="true">Semana</button><button id="period-month" type="button" aria-pressed="false">Mês</button></div></div>
         </nav>
         <div id="program-list" class="program-list" aria-live="polite"></div>
         <div id="empty-state" class="empty-state card" hidden><i class="fa-regular fa-calendar-xmark"></i><h2>Nenhuma programação encontrada</h2><p class="muted">Não há itens nesta aba ou a busca não encontrou resultados.</p></div>

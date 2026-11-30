@@ -381,7 +381,7 @@ const settingsToggle=$("#settings-toggle"),settingsPopover=$("#settings-popover"
 function closeSettings(){settingsPopover.hidden=true;settingsPopover.style.pointerEvents="none";settingsToggle.setAttribute("aria-expanded","false");}
 function openSettings(){settingsPopover.hidden=false;settingsPopover.style.pointerEvents="auto";settingsToggle.setAttribute("aria-expanded","true");}
 function closeAdminDialog(){if(adminDialog.open){adminDialog.close();resetAdminDialogState();}else resetAdminDialogState();}
-function resetAdminDialogState(){adminDialog.hidden=true;adminDialog.setAttribute("aria-hidden","true");adminDialog.classList.remove("is-open");adminDialog.style.pointerEvents="none";closeSettings();}
+function resetAdminDialogState(){adminDialog.hidden=true;adminDialog.setAttribute("aria-hidden","true");adminDialog.classList.remove("is-open");adminDialog.style.pointerEvents="none";const feedback=$("#admin-feedback");if(feedback)feedback.hidden=true;closeSettings();}
 function openAdminDialog(section="programacao"){window.QuadroCongRequestedSection=section;closeSettings();adminDialog.hidden=false;adminDialog.setAttribute("aria-hidden","false");adminDialog.classList.add("is-open");adminDialog.style.pointerEvents="auto";$("#admin-code").value=getCode();if(window.QuadroCongAdmin?.isAuthenticated?.())window.QuadroCongAdmin.showSection(section);if(!adminDialog.open)adminDialog.showModal();}
 function setEditorMenuState(authenticated){$("#open-admin").hidden=Boolean(authenticated);$("#editor-shortcuts").hidden=!authenticated;$("#menu-admin-logout").hidden=!authenticated;}
 settingsToggle.addEventListener("click",e=>{e.stopPropagation();if(settingsPopover.hidden)openSettings();else closeSettings();});

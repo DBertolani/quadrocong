@@ -627,6 +627,6 @@ button:disabled{opacity:.65;cursor:wait}
 .field-group-members-summary strong{display:block;margin-bottom:5px;color:var(--petrol)}
 .field-group-member-list,.field-group-admin-members{display:flex;flex-wrap:wrap;gap:5px}
 .field-group-member-list span,.field-group-admin-members span{padding:3px 7px;border-radius:6px;background:#e8f2f4;color:#315967;font-size:.68rem}
-@media(max-width:600px){.admin-nav{padding-left:16px;padding-right:16px}.field-time-line{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 34px}.monthly-rule-row{grid-template-columns:1fr}.publisher-toolbar{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@media(max-width:600px){.admin-nav{padding-left:24px;padding-right:24px}.field-time-line{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 34px}.monthly-rule-row{grid-template-columns:1fr}.publisher-toolbar{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 
 .publisher-toolbar>input[type="search"]{grid-column:1/-1}

@@ -630,3 +630,8 @@ button:disabled{opacity:.65;cursor:wait}
 @media(max-width:600px){.admin-nav{padding-left:24px;padding-right:24px}.field-time-line{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 34px}.monthly-rule-row{grid-template-columns:1fr}.publisher-toolbar{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 
 .publisher-toolbar>input[type="search"]{grid-column:1/-1}
+
+/* Layout da saída padrão sem o antigo seletor de turno. */
+.field-time-row-advanced{grid-template-columns:minmax(0,1fr)}
+.field-time-row-advanced .field-time-line{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 38px}
+@media(max-width:767px){.field-time-row-advanced .field-time-line{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 34px}}

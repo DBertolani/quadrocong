@@ -78,13 +78,13 @@ async function saveItem(e){
 
 $("#admin-login-form").addEventListener("submit",login);
 $("#save-tabs").addEventListener("click",saveTabs);
-$("#admin-category").addEventListener("change",()=>{closeAdminAccordions();renderItems();});$("#admin-items-month").value=todayISO().slice(0,7);$("#admin-items-month").addEventListener("input",e=>{e.target.dataset.userChanged="true";closeAdminAccordions();renderItems();});$("#admin-items-month").addEventListener("change",e=>{e.target.dataset.userChanged="true";closeAdminAccordions();renderItems();});$("#admin-items-all").addEventListener("click",()=>{$("#admin-items-month").value="";closeAdminAccordions();renderItems();});
+$("#admin-category").addEventListener("change",()=>{closeAdminAccordions();$("#admin-field-subcategory").hidden=category()!=="campo";renderItems();});$("#admin-items-month").value=todayISO().slice(0,7);$("#admin-items-month").addEventListener("input",e=>{e.target.dataset.userChanged="true";closeAdminAccordions();renderItems();});$("#admin-items-month").addEventListener("change",e=>{e.target.dataset.userChanged="true";closeAdminAccordions();renderItems();});$("#admin-items-all").addEventListener("click",()=>{$("#admin-items-month").value="";closeAdminAccordions();renderItems();});
 $("#new-item").addEventListener("click",()=>{closeAdminAccordions();buildForm(null,$("#item-new-slot"));});
 $("#cancel-item").addEventListener("click",closeAdminAccordions);
 $("#item-form").addEventListener("submit",saveItem);
 $("#admin-items").addEventListener("click",async e=>{
  const edit=e.target.closest("[data-edit]"),del=e.target.closest("[data-delete]");
- if(edit){const item=app().items.find(x=>x.id===edit.dataset.edit);$("#admin-category").value=item.categoria;buildForm(item,edit.closest("[data-admin-item]").querySelector(".admin-inline-slot"));}
+ if(edit){const item=app().items.find(x=>x.id===edit.dataset.edit);$("#admin-category").value=item.categoria;$("#admin-field-subcategory").hidden=item.categoria!=="campo";if(item.categoria==="campo")$("#admin-field-subcategory").value=app().fieldSubcategory(item);buildForm(item,edit.closest("[data-admin-item]").querySelector(".admin-inline-slot"));}
  if(del&&confirm("Excluir este item da programação?")){closeAdminAccordions();await runSave(del,"#item-error","Item excluído com sucesso!",async()=>{await rpc("quadrocong_excluir_item",{p_codigo:adminCode,p_pin:adminPin,p_item_id:del.dataset.delete});await app().reload();renderItems();});}
 });
 

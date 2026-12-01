@@ -606,3 +606,25 @@ button:disabled{opacity:.65;cursor:wait}
 .generated-field-warning{border-color:#e6b85c;background:#fffaf0}
 .field-location-warning{display:inline-flex;align-items:center;padding:4px 7px;border-radius:7px;background:#fff0c2;color:#815b08;font-size:.68rem;font-weight:800}
 .settings-popover[hidden]{display:none!important}
+
+
+/* Bloco 1 — refinamento administrativo, sem alterar os cards públicos. */
+.admin-sticky-header{position:sticky;top:0;z-index:20;background:#fff;border-bottom:1px solid var(--line);isolation:isolate}
+.admin-sticky-header .modal-header{background:#fff}
+.admin-panel-header{background:#fff}
+.admin-welcome{padding:12px 24px 0}
+.admin-nav{padding:8px 24px 12px;margin:0;border-bottom:0}
+.publisher-toolbar,.publisher-toolbar>*{min-width:0;width:100%;box-sizing:border-box}
+.publisher-toolbar{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.publisher-toolbar input,.publisher-toolbar select{min-width:0;width:100%;max-width:100%}
+.field-time-line{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) 38px;gap:8px;align-items:end}
+.monthly-rule-row{grid-template-columns:repeat(2,minmax(0,1fr))}
+.shared-locations-editor{display:grid;gap:6px}
+.shared-location-row{display:grid;grid-template-columns:minmax(0,1fr) 34px;gap:6px;align-items:center}
+.shared-location-row input{min-width:0;width:100%}
+.field-group-skill-hint{display:block;color:var(--muted);font-size:.68rem;margin-top:4px}
+.field-group-members-summary{padding:10px 12px;border:1px solid var(--line);border-radius:9px;background:#f7fafb;font-size:.74rem}
+.field-group-members-summary strong{display:block;margin-bottom:5px;color:var(--petrol)}
+.field-group-member-list,.field-group-admin-members{display:flex;flex-wrap:wrap;gap:5px}
+.field-group-member-list span,.field-group-admin-members span{padding:3px 7px;border-radius:6px;background:#e8f2f4;color:#315967;font-size:.68rem}
+@media(max-width:600px){.admin-nav{padding-left:16px;padding-right:16px}.field-time-line{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 34px}.monthly-rule-row{grid-template-columns:1fr}.publisher-toolbar{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}

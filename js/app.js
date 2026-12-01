@@ -384,7 +384,7 @@ function openSettings(){settingsPopover.hidden=false;settingsToggle.setAttribute
 function closeAdminDialog(){if(adminDialog.open)adminDialog.close();closeSettings();}
 function openAdminDialog(section="programacao"){window.QuadroCongRequestedSection=section;closeSettings();$("#admin-code").value=getCode();if(window.QuadroCongAdmin?.isAuthenticated?.())window.QuadroCongAdmin.showSection(section);if(!adminDialog.open)adminDialog.showModal();}
 function setEditorMenuState(authenticated){$("#open-admin").hidden=Boolean(authenticated);$("#editor-shortcuts").hidden=!authenticated;$("#menu-admin-logout").hidden=!authenticated;}
-settingsToggle.addEventListener("click",e=>{e.stopPropagation();if(settingsPopover.hidden)openSettings();else closeSettings();});
+settingsToggle.addEventListener("click",e=>{e.preventDefault();e.stopPropagation();openSettings();});
 settingsPopover.addEventListener("click",e=>e.stopPropagation());
 document.addEventListener("pointerdown",e=>{if(!settingsPopover.hidden&&!e.target.closest(".settings-wrap"))closeSettings();});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!settingsPopover.hidden)closeSettings();});

@@ -662,3 +662,31 @@ button:disabled{opacity:.65;cursor:wait}
   #print-field-sheet th:nth-child(4),#print-field-sheet td:nth-child(4){width:22%}
   #print-field-sheet th:nth-child(5),#print-field-sheet td:nth-child(5){width:27%}
 }
+
+
+/* Commit B2 — etiquetas de campanha e acabamento dos gestores da Etapa 2. */
+.campaign-badge{display:inline-flex;align-items:center;gap:5px;max-width:100%;width:max-content;margin:0 0 10px;padding:5px 9px;border:1px solid #d8e8dc;border-radius:999px;background:#f0f7f1;color:#356247;font-size:.68rem;font-weight:750;line-height:1.35;overflow-wrap:anywhere}
+.campaign-badge::before{content:"";width:6px;height:6px;flex:0 0 6px;border-radius:50%;background:#6c9b79}
+#saved-special-events,#saved-campaigns,#saved-local-holidays{display:grid;gap:11px;min-width:0}
+#saved-special-events>.saved-special-row,#saved-campaigns>.saved-special-row,#saved-local-holidays>.saved-special-row{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;padding:12px;border:1px solid #dce6e9;border-radius:11px;background:#fff;align-items:end}
+#saved-special-events .saved-special-row label,#saved-campaigns .saved-special-row label,#saved-local-holidays .saved-special-row label{min-width:0}
+#saved-special-events .saved-special-row input,#saved-special-events .saved-special-row select,#saved-campaigns .saved-special-row input,#saved-campaigns .saved-special-row select,#saved-local-holidays .saved-special-row input{width:100%;min-width:0}
+#saved-special-events .saved-special-row .rule-wide,#saved-campaigns .saved-special-row .rule-wide,#saved-local-holidays .saved-special-row .rule-wide{grid-column:1/-1}
+#saved-special-events .event-extra-list{display:grid;gap:9px;margin-top:9px}
+#saved-special-events [data-event-extra-row]{grid-template-columns:repeat(2,minmax(0,1fr));padding:11px;border:1px solid #e3eaed;border-radius:9px;background:#f8fafb}
+#saved-special-events [data-event-extra-row] .shared-locations-editor,#saved-special-events [data-event-extra-row] .person-picker{min-width:0}
+#field-special-weeks{padding:11px 12px;border:1px solid #dce7eb;border-radius:10px;background:#f8fbfc}
+#field-special-weeks .settings-field-heading{margin:0 0 8px}
+#field-special-weeks .settings-field-heading h4{margin:0;color:#244957;font-size:.82rem}
+#field-special-weeks ul{display:grid;gap:7px;margin:0;padding-left:19px;color:#405c67;font-size:.74rem;line-height:1.5}
+#field-special-weeks li{padding-left:2px;overflow-wrap:anywhere}
+#field-special-weeks li .muted{font-size:.68rem}
+#field-special-weeks>p{margin:0;font-size:.74rem;line-height:1.5}
+@media(max-width:600px){
+ .campaign-badge{margin-bottom:9px;font-size:.65rem;padding:5px 8px}
+ #saved-special-events>.saved-special-row,#saved-campaigns>.saved-special-row,#saved-local-holidays>.saved-special-row{grid-template-columns:minmax(0,1fr);padding:10px}
+ #saved-special-events .saved-special-row .rule-wide,#saved-campaigns .saved-special-row .rule-wide,#saved-local-holidays .saved-special-row .rule-wide{grid-column:1}
+ #saved-special-events [data-event-extra-row]{grid-template-columns:minmax(0,1fr);padding:9px}
+ #field-special-weeks{padding:10px}
+ #field-special-weeks .settings-field-heading{align-items:flex-start;flex-wrap:wrap}
+}

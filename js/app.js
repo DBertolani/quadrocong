@@ -16,7 +16,7 @@ function mechanicalIcon(key,fallback="fa-circle-info"){
 }
 
 const supabase=window.supabase?.createClient&&SUPABASE_URL.startsWith("https://")&&SUPABASE_ANON_KEY.startsWith("ey")?window.supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY):null;
-let congregation=null,items=[],congregationConfig={mwb_dia:3,mwb_hora:"19:00",fds_dia:6,fds_hora:"18:00",campo_horarios:[{dia:6,hora:"09:00"},{dia:0,hora:"09:00"}]},publicadores=[],fieldGroups=[],activeCategory=null,activeGroup=null,activeSubcategory=null,activeDirectionFilter="vem",periodOffset=0,periodMode="week";
+let congregation=null,items=[],congregationConfig={mwb_dia:3,mwb_hora:"",fds_dia:6,fds_hora:"",campo_horarios:[{dia:6,hora:"09:00"},{dia:0,hora:"09:00"}]},publicadores=[],fieldGroups=[],activeCategory=null,activeGroup=null,activeSubcategory=null,activeDirectionFilter="vem",periodOffset=0,periodMode="week";
 const state={congregacao:null,configuracoes:congregationConfig,publicadores,gruposCampo:fieldGroups,programacao:items};
 const esc=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 function normalizeISODate(value){
@@ -247,6 +247,17 @@ function dedupeMeetingItems(list){
  });
  return [...other,...meetings];
 }
+function configuredMeetingTime(i){
+ const d=i?.detalhes||{};
+ let configured="";
+ if(i?.categoria==="reuniao_meio_semana")configured=congregationConfig.mwb_hora;
+ else if(i?.categoria==="fim_de_semana")configured=congregationConfig.fds_hora;
+ else if(i?.categoria==="designacoes_mecanicas"){
+  const day=localDate(i.data_evento).getDay();
+  configured=day>=1&&day<=5?congregationConfig.mwb_hora:congregationConfig.fds_hora;
+ }
+ return String(configured||i?.hora_evento||d.hora_evento||d.hora||d.horario||"").trim();
+}
 function renderS140Card(i){
  const d=i.detalhes||{},date=new Intl.DateTimeFormat("pt-BR",{weekday:"long",day:"2-digit",month:"2-digit"}).format(localDate(i.data_evento));
  const dateLabel=date.charAt(0).toLocaleUpperCase("pt-BR")+date.slice(1),icon=n=>'<i class="fa-solid '+n+'" aria-hidden="true"></i>';
@@ -264,7 +275,7 @@ function renderS140Card(i){
   return "";
  }).join("");
  const duration=esc(d.comentarios_finais_duracao||"3").replace(/\s*min(?:utos?)?\.?$/i,"");
- const time=String(i.hora_evento||d.hora_evento||d.hora||congregationConfig.mwb_hora||"").trim();
+ const time=configuredMeetingTime(i);
  return '<article class="program-card card s140-card'+cardPastClass(i.data_evento)+'"><div class="s140-band"><div><strong>'+icon("fa-calendar-days")+' '+esc(dateLabel)+'</strong></div><b>'+icon("fa-clock")+' '+esc(/h$/i.test(time)?time:time+"h")+'</b></div>'+tech+
  '<div class="s140-opening"><div class="s140-prayer"><span>'+icon("fa-hands-praying")+' ORAÇÃO INICIAL:</span><strong>'+esc(d.oracao_inicial||"—")+'</strong></div><div class="s140-president"><span>'+icon("fa-user-tie")+' PRESIDENTE</span><strong>'+esc(d.presidente||"—")+'</strong></div></div><div class="s140-sections">'+parts+'</div>'+
  '<div class="s140-closing"><div class="s140-comments"><span>Comentários Finais</span><strong>'+duration+' min</strong></div><div class="s140-final-prayer"><span>'+icon("fa-hands-praying")+' ORAÇÃO FINAL:</span><strong>'+esc(d.oracao_final||"—")+'</strong></div>'+'</div><div class="card-footer"><button class="share-button" type="button" data-share="'+esc(i.id)+'"><i class="fa-brands fa-whatsapp"></i> Compartilhar programação da semana</button></div></article>';
@@ -292,7 +303,7 @@ function speechDirectionCount(filter){
  return items.filter(i=>i.categoria==="fim_de_semana"&&inCurrentWeek(i)&&speechMatchesDirection(i,filter)&&cardText(i).toLocaleLowerCase("pt-BR").includes(q)).length;
 }
 function renderWeekendSpeechCard(i){
- const d=i.detalhes||{},isVai=speechDirection(i)==="vai",time=String(i.hora_evento||d.hora_evento||d.hora||congregationConfig.fds_hora||"").trim();
+ const d=i.detalhes||{},isVai=speechDirection(i)==="vai",time=configuredMeetingTime(i);
  const speaker=firstMeetingValue(isVai?d.orador_sai:d.orador,isVai?d.orador:d.orador_sai,i.orador);
  const congregationName=firstMeetingValue(isVai?d.congregacao_destino:d.congregacao_orador,isVai?d.congregacao_orador:d.congregacao_destino);
  const theme=firstMeetingValue(isVai?d.tema_sai:d.tema,isVai?d.tema:d.tema_sai,i.titulo);
@@ -321,7 +332,7 @@ function renderFieldCard(i){
 }
 function renderMechanicalCard(i){
  const d=i.detalhes||{},date=localDate(i.data_evento),weekday=new Intl.DateTimeFormat("pt-BR",{weekday:"long"}).format(date),weekdayNumber=date.getDay();
- const dayLabel=weekday.charAt(0).toLocaleUpperCase("pt-BR")+weekday.slice(1)+", "+shortDate(i.data_evento),time=String(i.hora_evento||d.hora_evento||d.hora||(weekdayNumber>=1&&weekdayNumber<=5?congregationConfig.mwb_hora:congregationConfig.fds_hora)||"").trim();
+ const dayLabel=weekday.charAt(0).toLocaleUpperCase("pt-BR")+weekday.slice(1)+", "+shortDate(i.data_evento),time=configuredMeetingTime(i);
  const labels={presidencia:["🎙️","Presidência"],suporte_video:["💻","Suporte de Vídeo (JW Library)"],video:["💻","Suporte de Vídeo (JW Library)"],indicador_entrada:["🚪","Indicador Entrada"],entrada:["🚪","Indicador Entrada"],indicador_auditorio:["🪑","Indicador Auditório"],auditorio:["🪑","Indicador Auditório"],camera:["📹","Câmera"],microfone:["🎤","Microfone / Som"],som:["🎤","Microfone / Som"],extras:["🎤","Microfone / Som"]};
  const rows=[],add=(key,value,labelOverride)=>{const name=meetingValue(value);if(!name)return;const meta=labels[key]||["•",String(key).replace(/_/g," ").replace(/^./,x=>x.toUpperCase())];rows.push('<div class="mechanical-line"><span class="mechanical-role">'+meta[0]+' '+esc(labelOverride||meta[1])+'</span><strong class="mechanical-assignee">'+esc(name)+'</strong></div>');};
  for(const [key,value] of Object.entries(d)){
@@ -417,7 +428,7 @@ function shareText(i){
  return meetings.map(formatMeetingShare).join("\n\n");
 }
 function formatMeetingShare(i){
- const d=i.detalhes||{},out=[dateText(i.data_evento)+" — "+(d.leitura_biblica||"Leitura bíblica não informada"),"Horário: "+(i.hora_evento||i.detalhes?.hora_evento||i.detalhes?.hora||congregationConfig.mwb_hora||"—")+" | Presidente: "+(d.presidente||"—"),"Vídeo: "+(d.video||"—")+" | Câmera: "+(d.camera||"—"),"Indicador Entrada: "+(d.indicador_entrada||"—")+" | Auditório: "+(d.indicador_auditorio||"—"),"Oração inicial: "+(d.oracao_inicial||"—")+" | Cântico inicial: "+(d.cantico_inicial||"—"),"Comentários iniciais: "+(d.comentarios_iniciais_duracao||"1")+" min.","Cântico intermediário: "+(d.cantico_meio||"—")];
+ const d=i.detalhes||{},out=[dateText(i.data_evento)+" — "+(d.leitura_biblica||"Leitura bíblica não informada"),"Horário: "+(configuredMeetingTime(i)||"—")+" | Presidente: "+(d.presidente||"—"),"Vídeo: "+(d.video||"—")+" | Câmera: "+(d.camera||"—"),"Indicador Entrada: "+(d.indicador_entrada||"—")+" | Auditório: "+(d.indicador_auditorio||"—"),"Oração inicial: "+(d.oracao_inicial||"—")+" | Cântico inicial: "+(d.cantico_inicial||"—"),"Comentários iniciais: "+(d.comentarios_iniciais_duracao||"1")+" min.","Cântico intermediário: "+(d.cantico_meio||"—")];
  const labels={tesouros:"TESOUROS DA PALAVRA DE DEUS",ministerio:"FAÇA SEU MELHOR NO MINISTÉRIO",vida_crista:"NOSSA VIDA CRISTÃ"};
  ["tesouros","ministerio","vida_crista"].forEach(sec=>{const parts=(d.partes||[]).filter(p=>p.secao===sec);if(parts.length){out.push("",labels[sec]);parts.forEach(p=>out.push(p.numero+". "+p.titulo+" ("+p.duracao+" min.) — "+(p.designado||"—")));}});
  out.push("Comentários finais: "+(d.comentarios_finais_duracao||"3")+" min.","Cântico final: "+(d.cantico_final||"—")+" | Oração final: "+(d.oracao_final||"—"));

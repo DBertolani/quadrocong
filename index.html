@@ -9,7 +9,7 @@
   <title>QuadroCong</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="css/style.css?v=commit-c2-urls-pregacao-mecanicas-20261202">
+  <link rel="stylesheet" href="css/style.css?v=commit-final-visual-sync-20261202">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -38,12 +38,13 @@
     }, true);
   </script>
   <!-- admin.js importa app.js; manter um único ponto de entrada evita executar o app duas vezes. -->
-  <script type="module" src="js/admin.js?v=commit-c2-urls-pregacao-mecanicas-20261202"></script>
+  <script type="module" src="js/admin.js?v=commit-final-visual-sync-20261202"></script>
 </head>
 <body>
   <div class="app-shell">
     <header class="topbar">
       <a class="brand" href="./" aria-label="QuadroCong início"><span class="brand-mark"><i class="fa-solid fa-calendar-check"></i></span><span>Quadro<span class="brand-light">Cong</span></span></a>
+      <button type="button" class="secondary-button compact share-tab-button" id="share-current-tab" aria-label="Compartilhar aba atual">🔗 Compartilhar</button>
       <div class="settings-wrap"><button class="icon-button settings-toggle" id="settings-toggle" type="button" aria-label="Configurações" aria-haspopup="true" aria-expanded="false" aria-controls="settings-popover" title="Configurações"><i class="fa-solid fa-gear" aria-hidden="true"></i></button><div class="settings-popover" id="settings-popover" role="dialog" aria-label="Configurações" hidden><div class="settings-section"><span class="settings-label">Tamanho do Texto</span><div class="accessibility-controls" role="group" aria-label="Tamanho do texto"><button id="font-decrease" type="button" aria-label="Diminuir tamanho do texto" title="Diminuir texto">A−</button><output id="font-scale-value" class="font-scale-value" aria-live="polite">100%</output><button id="font-increase" type="button" aria-label="Aumentar tamanho do texto" title="Aumentar texto">A+</button></div></div><div class="settings-divider" role="separator"></div><div class="settings-section" id="editor-entry"><span class="settings-label">Acesso do Editor</span><button class="settings-admin-button" id="open-admin" type="button" aria-label="Área do Editor" title="Área do Editor"><span>🔒 Área do Editor</span></button></div><div id="editor-shortcuts" class="editor-shortcuts" hidden><button type="button" data-admin-shortcut="programacao">📋 Programação</button><button type="button" data-admin-shortcut="publicadores">👥 Publicadores e Grupos</button><button type="button" data-admin-shortcut="configuracoes">⚙️ Configurações</button><div class="settings-divider"></div><button type="button" id="menu-admin-logout" class="menu-admin-logout" hidden>Sair</button></div></div></div>
     </header>
 
@@ -80,7 +81,8 @@
   </div>
 
   <section id="print-field-sheet" aria-label="Programação de pregação para impressão" hidden></section>
-  <div id="admin-feedback" class="admin-feedback" role="status" aria-live="polite" hidden></div>\n  <dialog id="admin-dialog" class="modal" aria-hidden="true">
+  <div id="admin-feedback" class="admin-feedback" role="status" aria-live="polite" hidden></div>
+  <dialog id="admin-dialog class="modal" aria-hidden="true">
     <div class="admin-sticky-header"><div class="modal-header"><div><p class="eyebrow">ACESSO RESTRITO</p><h2>Área do Responsável</h2></div><button class="icon-button" id="close-admin" type="button" aria-label="Fechar"><i class="fa-solid fa-xmark"></i></button></div><div id="admin-panel-header" hidden><div class="admin-welcome"><h3 id="admin-congregation-name"></h3><p class="muted">Gerencie as abas e a programação publicada.</p></div><nav class="admin-nav" aria-label="Seções administrativas"><button type="button" class="admin-nav-button active" data-admin-section="programacao">Programação</button><button type="button" class="admin-nav-button" data-admin-section="configuracoes">Configurações</button><button type="button" class="admin-nav-button" data-admin-section="publicadores">Publicadores e Aptidões</button></nav></div></div>
     <form id="admin-login-form" class="form-stack">
       <label for="admin-code">Código da congregação</label><input id="admin-code" name="codigo" required autocomplete="username" placeholder="Código de acesso">

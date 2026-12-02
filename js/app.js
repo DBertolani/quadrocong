@@ -298,15 +298,12 @@ function renderWeekendSpeechCard(i){
  const number=firstMeetingValue(isVai?d.tema_sai_numero:d.tema_numero,isVai?d.tema_numero:d.tema_sai_numero);
  const observation=firstMeetingValue(i.observacao,d.observacao,d.observacoes);
  const localLabel=/^(local|local\s*\(.*\))$/i.test(congregationName)?"Local":congregationName;
- const badge=isVai?'<span class="speech-direction-badge going">↑ Vai fora</span>':'<span class="speech-direction-badge coming">↓ Vem aqui</span>';
- const details=[
-  speaker?'<div class="speech-detail"><i class="fa-solid fa-microphone" aria-hidden="true"></i><span><strong>Orador:</strong> '+esc(speaker)+'</span></div>':"",
-  localLabel?'<div class="speech-detail"><i class="fa-solid fa-people-group" aria-hidden="true"></i><span><strong>Congregação:</strong> '+esc(localLabel)+'</span></div>':"",
-  number?'<div class="speech-detail"><i class="fa-solid fa-hashtag" aria-hidden="true"></i><span><strong>Tema nº:</strong> #'+esc(number.replace(/^#/,""))+'</span></div>':"",
-  observation?'<div class="speech-detail"><i class="fa-solid fa-note-sticky" aria-hidden="true"></i><span><strong>Observação:</strong> '+esc(observation)+'</span></div>':""
- ].filter(Boolean).join("");
- const time=i.hora_evento?'<span class="speech-time"><i class="fa-solid fa-clock" aria-hidden="true"></i> '+esc(i.hora_evento)+'</span>':"";
- return '<article class="program-card card speech-card'+cardPastClass(i.data_evento)+'"><div class="program-date"><span class="date-main">'+esc(dateText(i.data_evento))+' '+time+'</span><span class="speech-date-badges">'+badge+seal(i.data_evento,i.id)+'</span></div>'+(theme?'<h3 class="speech-theme">'+esc(theme)+'</h3>':"")+'<div class="speech-details">'+details+'</div><div class="card-footer"><button class="share-button" type="button" data-share="'+esc(i.id)+'"><i class="fa-brands fa-whatsapp"></i> Compartilhar no WhatsApp</button></div></article>';
+ const badge=isVai?'<span class="speech-direction-badge going">↑ Vai fora</span>':'<span class="speech-direction-badge coming">↓ Vêm aqui</span>';
+ const main=[speaker?'<span class="speech-main-pill speech-speaker"><i class="fa-solid fa-user" aria-hidden="true"></i> '+esc(speaker)+'</span>':"",localLabel?'<span class="speech-main-pill"><i class="fa-solid fa-location-dot" aria-hidden="true"></i> '+esc(localLabel)+'</span>':"",number?'<span class="speech-main-pill speech-number">#'+esc(String(number).replace(/^#/,""))+'</span>':""].filter(Boolean).join("");
+ const showTheme=Boolean(theme&&String(theme).trim()&&String(theme).trim().toLocaleLowerCase("pt-BR")!==String(speaker||"").trim().toLocaleLowerCase("pt-BR"));
+ const themeHtml=showTheme?'<div class="speech-theme-band"><i class="fa-solid fa-book-open" aria-hidden="true"></i><span>'+esc(theme)+'</span></div>':"";
+ const observationHtml=observation?'<div class="speech-observation"><i class="fa-solid fa-note-sticky" aria-hidden="true"></i><span>'+esc(observation)+'</span></div>':"";
+ return '<article class="program-card card speech-card '+(isVai?'speech-going':'speech-coming')+cardPastClass(i.data_evento)+'"><div class="program-date"><span class="date-main">'+esc(dateText(i.data_evento))+'</span><span class="speech-date-badges">'+badge+seal(i.data_evento,i.id)+'</span></div><div class="speech-main-line">'+main+'</div>'+themeHtml+observationHtml+'<div class="card-footer"><button class="share-button" type="button" data-share="'+esc(i.id)+'"><i class="fa-brands fa-whatsapp"></i> Compartilhar no WhatsApp</button></div></article>';
 }
 function renderFieldCard(i){
  const d=i.detalhes||{},witness=fieldSubcategory(i)==="testemunho_publico",modality=witness?"Testemunho Público":"Campo",campaign=d.campanha;
@@ -365,8 +362,8 @@ function render(){
  if(activeCategory!=="campo"){$("#program-list").innerHTML='<div class="program-grid">'+shown.map(renderCard).join("")+'</div>';}
  else {
   const regular=shown.filter(i=>fieldSubcategory(i)==="campo"),witness=shown.filter(i=>fieldSubcategory(i)==="testemunho_publico"),both=regular.length>0&&witness.length>0;
-  const section=(title,icon,list)=>{if(!list.length)return "";const byDay=new Map();list.forEach(item=>{const key=itemISODate(item)||String(item.data_evento||"");if(!byDay.has(key))byDay.set(key,[]);byDay.get(key).push(item);});const days=[...byDay.entries()].sort((a,b)=>a[0].localeCompare(b[0]));return '<section class="field-group"><h2 class="field-group-title"><i class="fa-solid '+icon+'"></i>'+title+'</h2>'+days.map(([date,dayItems])=>'<div class="field-day-group"><h3 class="field-day-heading">'+esc(new Intl.DateTimeFormat("pt-BR",{weekday:"long",day:"2-digit",month:"2-digit"}).format(localDate(date)).toLocaleUpperCase("pt-BR"))+'</h3><div class="field-day-grid">'+dayItems.map(renderCard).join("")+'</div></div>').join("")+'</section>';};
-  $("#program-list").innerHTML='<div class="field-groups '+(both?'two-groups':'single-group')+'">'+section("Considerações de Campo","fa-person-walking",regular)+section("Testemunho Público","fa-bullhorn",witness)+'</div>';
+  const section=(title,icon,list)=>{if(!list.length)return "";const byDay=new Map();list.forEach(item=>{const key=itemISODate(item)||String(item.data_evento||"");if(!byDay.has(key))byDay.set(key,[]);byDay.get(key).push(item);});const days=[...byDay.entries()].sort((a,b)=>a[0].localeCompare(b[0]));const iconMarkup=String(icon).trim().startsWith("<svg")?icon:'<i class="fa-solid '+icon+'"></i>';return '<section class="field-group"><h2 class="field-group-title">'+iconMarkup+title+'</h2>'+days.map(([date,dayItems])=>'<div class="field-day-group"><h3 class="field-day-heading">'+esc(new Intl.DateTimeFormat("pt-BR",{weekday:"long",day:"2-digit",month:"2-digit"}).format(localDate(date)).toLocaleUpperCase("pt-BR"))+'</h3><div class="field-day-grid">'+dayItems.map(renderCard).join("")+'</div></div>').join("")+'</section>';};
+  $("#program-list").innerHTML='<div class="field-groups '+(both?'two-groups':'single-group')+'">'+section("Considerações de Campo",'<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20V6.5Z"/><path d="M9 4v13.5M15 6.5V20"/><circle cx="7" cy="10" r="1.2"/><path d="M5.2 14c.3-1.3 1-2 1.8-2s1.5.7 1.8 2"/><circle cx="17" cy="10" r="1.2"/><path d="M15.2 14c.3-1.3 1-2 1.8-2s1.5.7 1.8 2"/></svg>',regular)+section("Testemunho Público","fa-bullhorn",witness)+'</div>';
  }
  $("#empty-state").hidden=shown.length>0;updateWeekNavigation();
 }
@@ -396,11 +393,10 @@ function renderTabs(){
   sub=options.length>1?'<div class="sub-tabs" aria-label="Opções de '+current.label+'">'+options.map(([key,label])=>'<button type="button" class="sub-tab '+(key===activeSubcategory?"active":"")+'" data-subcategory="'+key+'">'+label+' <span class="tab-count">'+subCount(key)+'</span></button>').join("")+'</div>':"";
  }
  const directionFilters=activeGroup==="fim"&&activeCategory==="fim_de_semana"?'<div class="direction-filters" role="group" aria-label="Filtrar discursos por direção">'+[["vem","↓ Vêm aqui"],["vai","↑ Vão fora"],["todos","Todos"]].map(([key,label])=>'<button type="button" class="direction-filter '+(activeDirectionFilter===key?"active":"")+'" data-direction-filter="'+key+'" aria-pressed="'+(activeDirectionFilter===key)+'">'+label+' <span class="tab-count">'+speechDirectionCount(key)+'</span></button>').join("")+'</div>':"";
-  $("#category-tabs").innerHTML='<div class="main-tabs">'+main+'</div>'+sub+directionFilters+'<button type="button" class="secondary-button compact share-tab-button" id="share-current-tab">🔗 Compartilhar aba</button>';
+  $("#category-tabs").innerHTML='<div class="main-tabs">'+main+'</div>'+sub+directionFilters;
   $("#category-tabs").querySelectorAll("[data-group]").forEach(b=>b.addEventListener("click",()=>{activeGroup=b.dataset.group;activeSubcategory=null;if(activeGroup==="fim"){activeCategory="fim_de_semana";activeSubcategory="fim_de_semana";activeDirectionFilter="vem";}renderTabs();render();}));
   $("#category-tabs").querySelectorAll("[data-subcategory]").forEach(b=>b.addEventListener("click",()=>{activeSubcategory=b.dataset.subcategory;if(activeGroup==="fim"){activeCategory=activeSubcategory;if(activeCategory==="fim_de_semana")activeDirectionFilter="vem";}renderTabs();render();}));
   $("#category-tabs").querySelectorAll("[data-direction-filter]").forEach(b=>b.addEventListener("click",()=>{activeDirectionFilter=b.dataset.directionFilter;renderTabs();render();}));
-  $("#share-current-tab")?.addEventListener("click",shareCurrentTab);
   syncShareableUrl();
 }
 async function loadFieldGroups(){try{const r=await withTimeout(supabase.rpc("quadrocong_obter_grupos_campo",{p_codigo_acesso:congregation.codigo_acesso}),"A consulta dos grupos de campo");if(!r.error)fieldGroups=Array.isArray(r.data)?r.data:[];state.gruposCampo=fieldGroups;}catch(e){console.warn("Grupos de campo indisponíveis.",e);fieldGroups=[];}if(congregation){renderTabs();render();}}
@@ -426,6 +422,7 @@ function formatMeetingShare(i){
  out.push("Comentários finais: "+(d.comentarios_finais_duracao||"3")+" min.","Cântico final: "+(d.cantico_final||"—")+" | Oração final: "+(d.oracao_final||"—"));
  return out.join("\n");
 }
+$("#share-current-tab")?.addEventListener("click",shareCurrentTab);
 document.addEventListener("click",e=>{const b=e.target.closest("[data-share]");if(!b)return;const i=items.find(x=>x.id===b.dataset.share);if(i)window.open("https://wa.me/?text="+encodeURIComponent(congregation.nome+"\n"+shareText(i)),"_blank","noopener,noreferrer");});
 $("#search-input").addEventListener("input",()=>{renderTabs();render();});
 $("#week-prev").addEventListener("click",()=>{periodOffset--;renderTabs();render();});

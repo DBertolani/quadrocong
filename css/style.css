@@ -708,3 +708,32 @@ button:disabled{opacity:.65;cursor:wait}
 .mechanical-line:last-child{border-bottom:0}.mechanical-role{font-size:.73rem;font-weight:700;color:#536875;min-width:0}
 .mechanical-assignee{max-width:58%;padding:5px 9px;border-radius:999px;background:#edf3f5;color:#294d5b;font-size:.7rem;text-align:right;overflow-wrap:anywhere}
 @media(max-width:640px){.field-day-grid{grid-template-columns:minmax(0,1fr)}.field-card-pills{gap:5px}.mechanical-band{padding:11px 13px}.mechanical-lines{padding:4px 12px}}
+
+
+/* Ajustes finais — tipografia legível, compartilhamento no topo e discursos por direção. */
+#share-current-tab{white-space:nowrap;min-height:36px;padding:7px 11px;font-size:.82rem}
+.topbar{gap:10px}
+.field-scan-card,.field-scan-card .field-card-pills,.field-modality,.field-meta-pill,.field-card-observation,.field-witness-turns,.field-witness-turns>div,.mechanical-band,.mechanical-band strong,.mechanical-band span,.mechanical-role,.mechanical-assignee,.speech-card,.speech-card .speech-main-line,.speech-card .speech-main-pill,.speech-card .speech-theme-band,.speech-card .speech-observation,.speech-card .speech-direction-badge,.speech-card .speech-date-badges{font-size:.95rem}
+.field-card-pills,.field-witness-turns>div,.mechanical-line,.speech-main-line,.speech-date-badges{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.field-card-pills{gap:7px}
+.field-modality,.field-meta-pill,.field-scan-card .campaign-badge{font-size:.95rem;line-height:1.3;padding:6px 10px}
+.field-card-observation,.field-witness-turns>div{font-size:.95rem;line-height:1.45}
+.mechanical-band strong,.mechanical-band span,.mechanical-role,.mechanical-assignee{font-size:.95rem}
+.mechanical-line{justify-content:space-between;gap:10px}
+.mechanical-assignee{max-width:100%;text-align:left}
+.speech-card{display:grid;gap:12px;padding:14px 16px}
+.speech-card .program-date{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.speech-card .date-main{font-size:.95rem}
+.speech-date-badges{gap:7px}
+.speech-direction-badge{display:inline-flex;align-items:center;padding:5px 10px;border-radius:999px;font-weight:800;line-height:1.25}
+.speech-coming{border-left:4px solid #2563eb!important;background:#f8fbff!important}
+.speech-going{border-left:4px solid #d97706!important;background:#fffbeb!important}
+.speech-coming .speech-direction-badge.coming{background:#dbeafe;color:#1d4ed8}
+.speech-going .speech-direction-badge.going{background:#fef3c7;color:#b45309}
+.speech-main-line{gap:8px;min-width:0}
+.speech-main-pill{display:inline-flex;align-items:center;gap:7px;max-width:100%;padding:7px 11px;border:1px solid #dce6eb;border-radius:999px;background:#fff;color:#304b58;font-size:.95rem;font-weight:700;overflow-wrap:anywhere}
+.speech-speaker{background:#eaf2ff;border-color:#c7dcff;color:#174ea6;font-weight:850}
+.speech-number{font-weight:850;color:#405967}
+.speech-theme-band{display:flex;align-items:flex-start;gap:9px;padding:9px 12px;border-left:3px solid #78909c;border-radius:0 7px 7px 0;background:rgba(255,255,255,.72);font-size:.95rem;line-height:1.45;font-weight:650;overflow-wrap:anywhere}
+.speech-observation{display:flex;gap:8px;align-items:flex-start;color:#596b75;font-size:.95rem;line-height:1.45;overflow-wrap:anywhere}
+@media(max-width:640px){.topbar{gap:7px}#share-current-tab{min-height:34px;padding:6px 8px;font-size:.78rem}.field-card-top{align-items:flex-start}.field-card-pills{gap:6px}.field-modality,.field-meta-pill,.field-scan-card .campaign-badge{font-size:.95rem;padding:6px 9px}.mechanical-line{align-items:flex-start;gap:7px}.mechanical-role,.mechanical-assignee{max-width:100%;font-size:.95rem}.speech-card{padding:12px;gap:10px}.speech-main-line{gap:6px}.speech-main-pill{font-size:.95rem;padding:7px 9px}.speech-theme-band,.speech-observation{font-size:.95rem}}

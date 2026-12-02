@@ -1,4 +1,4 @@
-import "./app.js?v=commit-c1-deep-links-horarios-20261202";
+import "./app.js?v=commit-final-visual-sync-20261202";
 const $=s=>document.querySelector(s), app=()=>window.QuadroCong;
 let adminPin="",adminCode="",importerReady=false,publishers=[],fieldGroups=[],fieldTimeRows=[],fieldGeneration=[];
 const esc=v=>app().escapeHtml(v);
@@ -225,18 +225,32 @@ async function loadCongregationConfig(){try{const c=app().config||{};normalizeCo
 async function saveCongregationConfig(e){
  e.preventDefault();const button=e.submitter||$("#congregation-settings-form").querySelector('[type="submit"]');
  await runSave(button,"#settings-error","Configurações salvas com sucesso!",async()=>{
-  const previous=app().config||{},oldMwb=String(previous.mwb_hora||"19:00"),oldFds=String(previous.fds_hora||"18:00"),c=previous;
+  const previous=app().config||{},c=previous;
   const events=readSpecialEventsFromDOM(),campaigns=readCampaignsFromDOM(),holidays=readLocalHolidaysFromDOM();
   const config={...c,versao:2,mwb_dia:Number($("#config-mwb-day").value),mwb_hora:$("#config-mwb-time").value,fds_dia:Number($("#config-fds-day").value),fds_hora:$("#config-fds-time").value,campo_horarios:[...$("#field-times-list").querySelectorAll(".field-time-row")].map(row=>{const locais=readLocationsEditor(row,"field");return {dia:Number(row.querySelector("[data-field-day]").value),hora:row.querySelector("[data-field-time]").value||"09:00",grupo_campo_id:row.querySelector("[data-field-group]").value||null,locais,local_saida:locais[0]||"",observacao:row.querySelector("[data-field-note]")?.value.trim()||""};}),regras_mensais:[...$("#monthly-rules-list").querySelectorAll("[data-monthly-rule]")].map(row=>{const locais=readLocationsEditor(row,"rule");return {ocorrencia:row.querySelector('[data-rule="ocorrencia"]').value,dia:Number(row.querySelector('[data-rule="dia"]').value),modo:row.querySelector('[data-rule="modo"]').value,hora:row.querySelector('[data-rule="hora"]').value||"09:00",local:locais.join(" • "),locais,observacao:row.querySelector('[data-rule="observacao"]').value.trim()};}),eventos_especiais:events,campanhas:syncRegionalCampaigns(events,campaigns),feriados_locais:holidays};
   delete config.semanas_especiais;
   await rpc("quadrocong_salvar_config_horarios",{p_codigo_acesso:adminCode,p_pin:adminPin,p_config_horarios:config});
   app().setConfiguracoes?.(config);app().config=config;
-  const mwbChanged=String(config.mwb_hora||"19:00")!==oldMwb,fdsChanged=String(config.fds_hora||"18:00")!==oldFds;
-  if(mwbChanged||fdsChanged){
-   const today=todayISO(),future=(app().items||[]).filter(item=>String(item.data_evento||"").slice(0,10)>=today&&((mwbChanged&&item.categoria==="reuniao_meio_semana")||(fdsChanged&&item.categoria==="fim_de_semana")));
-   for(const item of future){const nextHour=item.categoria==="reuniao_meio_semana"?config.mwb_hora:config.fds_hora;if(String(item.hora_evento||"")===String(nextHour||""))continue;await rpc("quadrocong_salvar_item",{p_codigo:adminCode,p_pin:adminPin,p_item:{...item,hora_evento:nextHour||null}});}
-   if(future.length)await app().reload();
+  const now=new Date();now.setHours(12,0,0,0);const mondayOffset=(now.getDay()+6)%7;now.setDate(now.getDate()-mondayOffset);
+  const mondayOfCurrentWeekISO=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0")+"-"+String(now.getDate()).padStart(2,"0");
+  const future=(app().items||[]).filter(item=>String(item.data_evento||"").slice(0,10)>=mondayOfCurrentWeekISO);
+  for(const item of future){
+   let nextHour=null;
+   if(item.categoria==="reuniao_meio_semana")nextHour=config.mwb_hora;
+   else if(item.categoria==="fim_de_semana")nextHour=config.fds_hora;
+   else if(item.categoria==="designacoes_mecanicas"){
+    const weekday=new Date(String(item.data_evento||"").slice(0,10)+"T12:00:00").getDay();
+    nextHour=weekday>=1&&weekday<=5?config.mwb_hora:config.fds_hora;
+   }
+   if(nextHour===null||nextHour===undefined)continue;
+   const expected=String(nextHour||""),details={...(item.detalhes||{})};
+   const hasHora=Object.prototype.hasOwnProperty.call(details,"hora"),hasHorario=Object.prototype.hasOwnProperty.call(details,"horario");
+   if(String(item.hora_evento||"")===expected&&(!hasHora||String(details.hora||"")===expected)&&(!hasHorario||String(details.horario||"")===expected))continue;
+   if(hasHora)details.hora=expected||null;
+   if(hasHorario)details.horario=expected||null;
+   await rpc("quadrocong_salvar_item",{p_codigo:adminCode,p_pin:adminPin,p_item:{...item,hora_evento:expected||null,detalhes}});
   }
+  await app().reload();
   $("#congregation-settings-form").dataset.dirty="false";renderMonthlyRules();renderSpecialConfigManagers();await loadCongregationConfig();
  });
 }

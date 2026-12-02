@@ -264,7 +264,8 @@ function renderS140Card(i){
   return "";
  }).join("");
  const duration=esc(d.comentarios_finais_duracao||"3").replace(/\s*min(?:utos?)?\.?$/i,"");
- return '<article class="program-card card s140-card'+cardPastClass(i.data_evento)+'"><div class="s140-band"><div><strong>'+icon("fa-calendar-days")+' '+esc(dateLabel)+'</strong></div><b>'+icon("fa-clock")+' '+esc(/h$/i.test(String(i.hora_evento||"19:00").trim())?String(i.hora_evento||"19:00").trim():String(i.hora_evento||"19:00").trim()+"h")+'</b></div>'+tech+
+ const time=String(i.hora_evento||d.hora_evento||d.hora||congregationConfig.mwb_hora||"19:00").trim();
+ return '<article class="program-card card s140-card'+cardPastClass(i.data_evento)+'"><div class="s140-band"><div><strong>'+icon("fa-calendar-days")+' '+esc(dateLabel)+'</strong></div><b>'+icon("fa-clock")+' '+esc(/h$/i.test(time)?time:time+"h")+'</b></div>'+tech+
  '<div class="s140-opening"><div class="s140-prayer"><span>'+icon("fa-hands-praying")+' ORAÇÃO INICIAL:</span><strong>'+esc(d.oracao_inicial||"—")+'</strong></div><div class="s140-president"><span>'+icon("fa-user-tie")+' PRESIDENTE</span><strong>'+esc(d.presidente||"—")+'</strong></div></div><div class="s140-sections">'+parts+'</div>'+
  '<div class="s140-closing"><div class="s140-comments"><span>Comentários Finais</span><strong>'+duration+' min</strong></div><div class="s140-final-prayer"><span>'+icon("fa-hands-praying")+' ORAÇÃO FINAL:</span><strong>'+esc(d.oracao_final||"—")+'</strong></div>'+'</div><div class="card-footer"><button class="share-button" type="button" data-share="'+esc(i.id)+'"><i class="fa-brands fa-whatsapp"></i> Compartilhar programação da semana</button></div></article>';
 }
@@ -291,7 +292,7 @@ function speechDirectionCount(filter){
  return items.filter(i=>i.categoria==="fim_de_semana"&&inCurrentWeek(i)&&speechMatchesDirection(i,filter)&&cardText(i).toLocaleLowerCase("pt-BR").includes(q)).length;
 }
 function renderWeekendSpeechCard(i){
- const d=i.detalhes||{},isVai=speechDirection(i)==="vai";
+ const d=i.detalhes||{},isVai=speechDirection(i)==="vai",time=String(i.hora_evento||d.hora_evento||d.hora||congregationConfig.fds_hora||"").trim();
  const speaker=firstMeetingValue(isVai?d.orador_sai:d.orador,isVai?d.orador:d.orador_sai,i.orador);
  const congregationName=firstMeetingValue(isVai?d.congregacao_destino:d.congregacao_orador,isVai?d.congregacao_orador:d.congregacao_destino);
  const theme=firstMeetingValue(isVai?d.tema_sai:d.tema,isVai?d.tema:d.tema_sai,i.titulo);
@@ -303,7 +304,7 @@ function renderWeekendSpeechCard(i){
  const showTheme=Boolean(theme&&String(theme).trim()&&String(theme).trim().toLocaleLowerCase("pt-BR")!==String(speaker||"").trim().toLocaleLowerCase("pt-BR"));
  const themeHtml=showTheme?'<div class="speech-theme-band"><i class="fa-solid fa-book-open" aria-hidden="true"></i><span>'+esc(theme)+'</span></div>':"";
  const observationHtml=observation?'<div class="speech-observation"><i class="fa-solid fa-note-sticky" aria-hidden="true"></i><span>'+esc(observation)+'</span></div>':"";
- return '<article class="program-card card speech-card '+(isVai?'speech-going':'speech-coming')+cardPastClass(i.data_evento)+'"><div class="program-date"><span class="date-main">'+esc(dateText(i.data_evento))+'</span><span class="speech-date-badges">'+badge+seal(i.data_evento,i.id)+'</span></div><div class="speech-main-line">'+main+'</div>'+themeHtml+observationHtml+'<div class="card-footer"><button class="share-button" type="button" data-share="'+esc(i.id)+'"><i class="fa-brands fa-whatsapp"></i> Compartilhar no WhatsApp</button></div></article>';
+ return '<article class="program-card card speech-card '+(isVai?'speech-going':'speech-coming')+cardPastClass(i.data_evento)+'"><div class="program-date"><span class="date-main">'+esc(dateText(i.data_evento))+(time?' · 🕒 '+esc(/h$/i.test(time)?time:time+"h"):"")+'</span><span class="speech-date-badges">'+badge+seal(i.data_evento,i.id)+'</span></div><div class="speech-main-line">'+main+'</div>'+themeHtml+observationHtml+'<div class="card-footer"><button class="share-button" type="button" data-share="'+esc(i.id)+'"><i class="fa-brands fa-whatsapp"></i> Compartilhar no WhatsApp</button></div></article>';
 }
 function renderFieldCard(i){
  const d=i.detalhes||{},witness=fieldSubcategory(i)==="testemunho_publico",modality=witness?"Testemunho Público":"Campo",campaign=d.campanha;
@@ -319,8 +320,8 @@ function renderFieldCard(i){
  return '<article class="program-card card field-scan-card'+cardPastClass(i.data_evento)+'">'+top+turnHtml+(note?'<div class="field-card-observation">'+esc(note)+'</div>':"")+'</article>';
 }
 function renderMechanicalCard(i){
- const d=i.detalhes||{},date=localDate(i.data_evento),weekday=new Intl.DateTimeFormat("pt-BR",{weekday:"long"}).format(date);
- const dayLabel=weekday.charAt(0).toLocaleUpperCase("pt-BR")+weekday.slice(1)+", "+shortDate(i.data_evento),time=String(i.hora_evento||d.hora_evento||d.hora||"").trim();
+ const d=i.detalhes||{},date=localDate(i.data_evento),weekday=new Intl.DateTimeFormat("pt-BR",{weekday:"long"}).format(date),weekdayNumber=date.getDay();
+ const dayLabel=weekday.charAt(0).toLocaleUpperCase("pt-BR")+weekday.slice(1)+", "+shortDate(i.data_evento),time=String(i.hora_evento||d.hora_evento||d.hora||(weekdayNumber>=1&&weekdayNumber<=5?congregationConfig.mwb_hora:congregationConfig.fds_hora)||"").trim();
  const labels={presidencia:["🎙️","Presidência"],suporte_video:["💻","Suporte de Vídeo (JW Library)"],video:["💻","Suporte de Vídeo (JW Library)"],indicador_entrada:["🚪","Indicador Entrada"],entrada:["🚪","Indicador Entrada"],indicador_auditorio:["🪑","Indicador Auditório"],auditorio:["🪑","Indicador Auditório"],camera:["📹","Câmera"],microfone:["🎤","Microfone / Som"],som:["🎤","Microfone / Som"],extras:["🎤","Microfone / Som"]};
  const rows=[],add=(key,value,labelOverride)=>{const name=meetingValue(value);if(!name)return;const meta=labels[key]||["•",String(key).replace(/_/g," ").replace(/^./,x=>x.toUpperCase())];rows.push('<div class="mechanical-line"><span class="mechanical-role">'+meta[0]+' '+esc(labelOverride||meta[1])+'</span><strong class="mechanical-assignee">'+esc(name)+'</strong></div>');};
  for(const [key,value] of Object.entries(d)){
@@ -405,7 +406,7 @@ async function openCongregation(code){
  if(!supabase){showEntry();notify("Configure URL e chave anon do Supabase em js/config.js.");return;}
  loading(true);$("#entry-screen").hidden=true;
  try{const r=await withTimeout(supabase.rpc("quadrocong_obter_publica",{p_codigo:code}),"A consulta da congregação");if(r.error)throw r.error;congregation=Array.isArray(r.data)?r.data[0]:r.data;state.congregacao=congregation;if(!congregation){showEntry();notify("Código não encontrado ou congregação inativa.");return;}
- localStorage.setItem("quadrocong_codigo",congregation.codigo_acesso);$("#admin-code").value=congregation.codigo_acesso;await loadFieldGroups();applyRouteState(initialRoute);try{const cfg=await withTimeout(supabase.rpc("quadrocong_obter_config_horarios",{p_codigo_acesso:congregation.codigo_acesso}),"As configurações da congregação");if(!cfg.error&&cfg.data){congregationConfig={...congregationConfig,...cfg.data};state.configuracoes=congregationConfig;}}catch(e){console.warn("Configurações padrão indisponíveis; usando valores locais.",e);}$("#congregation-name").textContent=congregation.nome;$("#congregation-location").textContent=congregation.cidade_uf||"";$("#public-screen").hidden=false;await loadItems();syncShareableUrl();
+ localStorage.setItem("quadrocong_codigo",congregation.codigo_acesso);$("#admin-code").value=congregation.codigo_acesso;await loadFieldGroups();applyRouteState(initialRoute);try{const cfg=await withTimeout(supabase.rpc("quadrocong_obter_config_horarios",{p_codigo_acesso:congregation.codigo_acesso}),"As configurações da congregação");if(!cfg.error&&cfg.data){congregationConfig={...congregationConfig,...cfg.data};state.configuracoes=congregationConfig;render();}}catch(e){console.warn("Configurações padrão indisponíveis; usando valores locais.",e);}$("#congregation-name").textContent=congregation.nome;$("#congregation-location").textContent=congregation.cidade_uf||"";$("#public-screen").hidden=false;await loadItems();syncShareableUrl();
  }catch(e){showEntry();notify(e.message||"Não foi possível carregar a programação.");}finally{loading(false);}
 }
 async function shareCurrentTab(){const url=location.href;try{if(navigator.share){await navigator.share({title:"QuadroCong — "+(congregation?.nome||"Programação"),text:"Acesse esta aba da programação:",url});return;}if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(url);}else{const field=document.createElement("textarea");field.value=url;field.setAttribute("readonly","");field.style.position="fixed";field.style.opacity="0";document.body.appendChild(field);field.select();const copied=document.execCommand("copy");field.remove();if(!copied)throw new Error("Cópia não disponível neste navegador.");}notify("Link da aba copiado!");}catch(error){if(error?.name!=="AbortError")notify("Não foi possível compartilhar o link. Copie o endereço da barra do navegador.");}}

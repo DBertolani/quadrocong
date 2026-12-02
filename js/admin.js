@@ -1,4 +1,4 @@
-import "./app.js?v=commit-final-visual-sync-20261202";
+import "./app.js";
 const $=s=>document.querySelector(s), app=()=>window.QuadroCong;
 let adminPin="",adminCode="",importerReady=false,publishers=[],fieldGroups=[],fieldTimeRows=[],fieldGeneration=[];
 const esc=v=>app().escapeHtml(v);
@@ -243,14 +243,26 @@ async function saveCongregationConfig(e){
     nextHour=weekday>=1&&weekday<=5?config.mwb_hora:config.fds_hora;
    }
    if(nextHour===null||nextHour===undefined)continue;
-   const expected=String(nextHour||""),details={...(item.detalhes||{})};
+   const expected=String(nextHour||"").slice(0,5),details={...(item.detalhes||{})};
    const hasHora=Object.prototype.hasOwnProperty.call(details,"hora"),hasHorario=Object.prototype.hasOwnProperty.call(details,"horario");
-   if(String(item.hora_evento||"")===expected&&(!hasHora||String(details.hora||"")===expected)&&(!hasHorario||String(details.horario||"")===expected))continue;
+   const currentEventTime=String(item.hora_evento||"").slice(0,5),currentDetailEventTime=String(details.hora_evento||"").slice(0,5);
+   const currentHora=String(details.hora||"").slice(0,5),currentHorario=String(details.horario||"").slice(0,5);
+   if(currentEventTime===expected&&currentDetailEventTime===expected&&(!hasHora||currentHora===expected)&&(!hasHorario||currentHorario===expected))continue;
+   details.hora_evento=expected||null;
    if(hasHora)details.hora=expected||null;
    if(hasHorario)details.horario=expected||null;
-   await rpc("quadrocong_salvar_item",{p_codigo:adminCode,p_pin:adminPin,p_item:{...item,hora_evento:expected||null,detalhes}});
+   await rpc("quadrocong_salvar_item",{p_codigo:adminCode,p_pin:adminPin,p_item:{
+    id:item.id,
+    categoria:item.categoria,
+    data_evento:String(item.data_evento||"").slice(0,10),
+    hora_evento:expected||null,
+    titulo:item.titulo||null,
+    detalhes:details,
+    observacao:item.observacao||null
+   }});
   }
   await app().reload();
+  await app().reloadCongregation?.();
   $("#congregation-settings-form").dataset.dirty="false";renderMonthlyRules();renderSpecialConfigManagers();await loadCongregationConfig();
  });
 }

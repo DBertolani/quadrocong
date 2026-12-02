@@ -737,3 +737,9 @@ button:disabled{opacity:.65;cursor:wait}
 .speech-theme-band{display:flex;align-items:flex-start;gap:9px;padding:9px 12px;border-left:3px solid #78909c;border-radius:0 7px 7px 0;background:rgba(255,255,255,.72);font-size:.95rem;line-height:1.45;font-weight:650;overflow-wrap:anywhere}
 .speech-observation{display:flex;gap:8px;align-items:flex-start;color:#596b75;font-size:.95rem;line-height:1.45;overflow-wrap:anywhere}
 @media(max-width:640px){.topbar{gap:7px}#share-current-tab{min-height:34px;padding:6px 8px;font-size:.78rem}.field-card-top{align-items:flex-start}.field-card-pills{gap:6px}.field-modality,.field-meta-pill,.field-scan-card .campaign-badge{font-size:.95rem;padding:6px 9px}.mechanical-line{align-items:flex-start;gap:7px}.mechanical-role,.mechanical-assignee{max-width:100%;font-size:.95rem}.speech-card{padding:12px;gap:10px}.speech-main-line{gap:6px}.speech-main-pill{font-size:.95rem;padding:7px 9px}.speech-theme-band,.speech-observation{font-size:.95rem}}
+
+
+/* Ações do topo: compartilhamento e configurações agrupados à direita. */
+.header-actions{margin-left:auto;display:flex;align-items:center;gap:.5rem;flex:0 0 auto}
+.header-actions .settings-wrap{flex:0 0 auto}
+@media(max-width:420px){.header-actions{gap:.35rem}#share-current-tab{padding:6px 8px;font-size:.72rem}.header-actions .icon-button{width:36px;height:36px}}

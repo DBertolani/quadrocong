@@ -7,7 +7,7 @@ let feedbackTimer=0;
 function feedback(message,type="success",duration=3500){const box=$("#admin-feedback");if(!box)return;const openDialogs=document.querySelectorAll("dialog[open]");const host=openDialogs.length?openDialogs[openDialogs.length-1]:document.body;if(box.parentElement!==host)host.appendChild(box);clearTimeout(feedbackTimer);box.textContent=message;box.className="admin-feedback "+type;box.hidden=false;feedbackTimer=setTimeout(()=>{box.hidden=true;},duration);}
 function error(id,msg){const e=$(id);if(e){e.textContent=msg;e.hidden=false;}feedback("⚠ "+msg,"error",6000);}
 function clear(id){const e=$(id);if(e)e.hidden=true;}
-async function runSave(button,errorId,successMessage,task){if(!button||button.dataset.saving==="true")return;const original=button.innerHTML;button.dataset.saving="true";button.disabled=true;button.textContent="Salvando...";clear(errorId);let ok=false;try{await task();ok=true;feedback("✓ "+successMessage,"success",3500);button.textContent="✓ Salvo!";setTimeout(()=>{button.innerHTML=original;button.disabled=false;delete button.dataset.saving;},2000);}catch(e){error(errorId,e.message||"Não foi possível salvar.");}finally{if(!ok){button.innerHTML=original;button.disabled=false;delete button.dataset.saving;}}}
+async function runSave(button,errorId,successMessage,task){if(!button||button.dataset.saving==="true")return;const original=button.innerHTML;button.dataset.saving="true";button.disabled=true;button.textContent="Salvando...";clear(errorId);let ok=false;try{const result=await task();ok=true;const message=typeof successMessage==="function"?successMessage(result):successMessage;feedback("✓ "+message,"success",3500);button.textContent="✓ Salvo!";setTimeout(()=>{button.innerHTML=original;button.disabled=false;delete button.dataset.saving;},2000);}catch(e){error(errorId,e.message||"Não foi possível salvar.");}finally{if(!ok){button.innerHTML=original;button.disabled=false;delete button.dataset.saving;}}}
 function category(){return $("#admin-category").value;}
 function renderTabs(){
  const active=app().congregation.abas_ativas||{};
@@ -224,16 +224,17 @@ function activeCampaignForDate(date){return (app().config?.campanhas||[]).find(c
 async function loadCongregationConfig(){try{const c=app().config||{};normalizeConfigV2(c);app().config=c;$("#config-mwb-day").value=String(c.mwb_dia??3);$("#config-mwb-time").value=c.mwb_hora||"19:00";$("#config-fds-day").value=String(c.fds_dia??6);$("#config-fds-time").value=c.fds_hora||"18:00";fieldTimeRows=(c.campo_horarios||[]).map(x=>({dia:Number(x.dia),hora:x.hora||"09:00",turno:x.turno||((Number(x.hora?.slice(0,2))||9)>=16?"tarde":"manha"),grupo_campo_id:x.grupo_campo_id||"",local_saida:x.local_saida||x.local||"",locais:Array.isArray(x.locais)?x.locais:(x.local_saida||x.local?[x.local_saida||x.local]:[""]),observacao:x.observacao||""}));renderFieldTimeRows();renderMonthlyRules();renderSpecialConfigManagers();}catch(e){error("#settings-error",e.message||"Falha ao carregar configurações.");}}
 async function saveCongregationConfig(e){
  e.preventDefault();const button=e.submitter||$("#congregation-settings-form").querySelector('[type="submit"]');
- await runSave(button,"#settings-error","Configurações salvas com sucesso!",async()=>{
+ let synchronizedCount=0;
+ await runSave(button,"#settings-error",()=> "Configurações salvas! ("+synchronizedCount+" horários atualizados)",async()=>{
   const previous=app().config||{},c=previous;
   const events=readSpecialEventsFromDOM(),campaigns=readCampaignsFromDOM(),holidays=readLocalHolidaysFromDOM();
   const config={...c,versao:2,mwb_dia:Number($("#config-mwb-day").value),mwb_hora:$("#config-mwb-time").value,fds_dia:Number($("#config-fds-day").value),fds_hora:$("#config-fds-time").value,campo_horarios:[...$("#field-times-list").querySelectorAll(".field-time-row")].map(row=>{const locais=readLocationsEditor(row,"field");return {dia:Number(row.querySelector("[data-field-day]").value),hora:row.querySelector("[data-field-time]").value||"09:00",grupo_campo_id:row.querySelector("[data-field-group]").value||null,locais,local_saida:locais[0]||"",observacao:row.querySelector("[data-field-note]")?.value.trim()||""};}),regras_mensais:[...$("#monthly-rules-list").querySelectorAll("[data-monthly-rule]")].map(row=>{const locais=readLocationsEditor(row,"rule");return {ocorrencia:row.querySelector('[data-rule="ocorrencia"]').value,dia:Number(row.querySelector('[data-rule="dia"]').value),modo:row.querySelector('[data-rule="modo"]').value,hora:row.querySelector('[data-rule="hora"]').value||"09:00",local:locais.join(" • "),locais,observacao:row.querySelector('[data-rule="observacao"]').value.trim()};}),eventos_especiais:events,campanhas:syncRegionalCampaigns(events,campaigns),feriados_locais:holidays};
   delete config.semanas_especiais;
   await rpc("quadrocong_salvar_config_horarios",{p_codigo_acesso:adminCode,p_pin:adminPin,p_config_horarios:config});
   app().setConfiguracoes?.(config);app().config=config;
-  const now=new Date();now.setHours(12,0,0,0);const mondayOffset=(now.getDay()+6)%7;now.setDate(now.getDate()-mondayOffset);
-  const mondayOfCurrentWeekISO=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0")+"-"+String(now.getDate()).padStart(2,"0");
-  const future=(app().items||[]).filter(item=>String(item.data_evento||"").slice(0,10)>=mondayOfCurrentWeekISO);
+  const now=new Date();now.setHours(12,0,0,0);now.setDate(1);
+  const firstDayOfCurrentMonthISO=now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0")+"-01";
+  const future=(app().items||[]).filter(item=>String(item.data_evento||"").slice(0,10)>=firstDayOfCurrentMonthISO);
   for(const item of future){
    let nextHour=null;
    if(item.categoria==="reuniao_meio_semana")nextHour=config.mwb_hora;
@@ -260,6 +261,7 @@ async function saveCongregationConfig(e){
     detalhes:details,
     observacao:item.observacao||null
    }});
+   synchronizedCount++;
   }
   await app().reload();
   await app().reloadCongregation?.();

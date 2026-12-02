@@ -264,7 +264,7 @@ function renderS140Card(i){
   return "";
  }).join("");
  const duration=esc(d.comentarios_finais_duracao||"3").replace(/\s*min(?:utos?)?\.?$/i,"");
- const time=String(i.hora_evento||d.hora_evento||d.hora||congregationConfig.mwb_hora||"19:00").trim();
+ const time=String(i.hora_evento||d.hora_evento||d.hora||congregationConfig.mwb_hora||"").trim();
  return '<article class="program-card card s140-card'+cardPastClass(i.data_evento)+'"><div class="s140-band"><div><strong>'+icon("fa-calendar-days")+' '+esc(dateLabel)+'</strong></div><b>'+icon("fa-clock")+' '+esc(/h$/i.test(time)?time:time+"h")+'</b></div>'+tech+
  '<div class="s140-opening"><div class="s140-prayer"><span>'+icon("fa-hands-praying")+' ORAÇÃO INICIAL:</span><strong>'+esc(d.oracao_inicial||"—")+'</strong></div><div class="s140-president"><span>'+icon("fa-user-tie")+' PRESIDENTE</span><strong>'+esc(d.presidente||"—")+'</strong></div></div><div class="s140-sections">'+parts+'</div>'+
  '<div class="s140-closing"><div class="s140-comments"><span>Comentários Finais</span><strong>'+duration+' min</strong></div><div class="s140-final-prayer"><span>'+icon("fa-hands-praying")+' ORAÇÃO FINAL:</span><strong>'+esc(d.oracao_final||"—")+'</strong></div>'+'</div><div class="card-footer"><button class="share-button" type="button" data-share="'+esc(i.id)+'"><i class="fa-brands fa-whatsapp"></i> Compartilhar programação da semana</button></div></article>';
@@ -417,7 +417,7 @@ function shareText(i){
  return meetings.map(formatMeetingShare).join("\n\n");
 }
 function formatMeetingShare(i){
- const d=i.detalhes||{},out=[dateText(i.data_evento)+" — "+(d.leitura_biblica||"Leitura bíblica não informada"),"Horário: "+(i.hora_evento||"19:00")+" | Presidente: "+(d.presidente||"—"),"Vídeo: "+(d.video||"—")+" | Câmera: "+(d.camera||"—"),"Indicador Entrada: "+(d.indicador_entrada||"—")+" | Auditório: "+(d.indicador_auditorio||"—"),"Oração inicial: "+(d.oracao_inicial||"—")+" | Cântico inicial: "+(d.cantico_inicial||"—"),"Comentários iniciais: "+(d.comentarios_iniciais_duracao||"1")+" min.","Cântico intermediário: "+(d.cantico_meio||"—")];
+ const d=i.detalhes||{},out=[dateText(i.data_evento)+" — "+(d.leitura_biblica||"Leitura bíblica não informada"),"Horário: "+(i.hora_evento||i.detalhes?.hora_evento||i.detalhes?.hora||congregationConfig.mwb_hora||"—")+" | Presidente: "+(d.presidente||"—"),"Vídeo: "+(d.video||"—")+" | Câmera: "+(d.camera||"—"),"Indicador Entrada: "+(d.indicador_entrada||"—")+" | Auditório: "+(d.indicador_auditorio||"—"),"Oração inicial: "+(d.oracao_inicial||"—")+" | Cântico inicial: "+(d.cantico_inicial||"—"),"Comentários iniciais: "+(d.comentarios_iniciais_duracao||"1")+" min.","Cântico intermediário: "+(d.cantico_meio||"—")];
  const labels={tesouros:"TESOUROS DA PALAVRA DE DEUS",ministerio:"FAÇA SEU MELHOR NO MINISTÉRIO",vida_crista:"NOSSA VIDA CRISTÃ"};
  ["tesouros","ministerio","vida_crista"].forEach(sec=>{const parts=(d.partes||[]).filter(p=>p.secao===sec);if(parts.length){out.push("",labels[sec]);parts.forEach(p=>out.push(p.numero+". "+p.titulo+" ("+p.duracao+" min.) — "+(p.designado||"—")));}});
  out.push("Comentários finais: "+(d.comentarios_finais_duracao||"3")+" min.","Cântico final: "+(d.cantico_final||"—")+" | Oração final: "+(d.oracao_final||"—"));

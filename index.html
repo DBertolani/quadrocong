@@ -9,7 +9,7 @@
   <title>QuadroCong</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="css/style.css?v=commit-final-visual-sync-20261202">
+  <link rel="stylesheet" href="css/style.css?v=hotfix-init-20261202-01">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
   <script src="https://accounts.google.com/gsi/client" async defer></script>
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -38,7 +38,7 @@
     }, true);
   </script>
   <!-- admin.js importa app.js; manter um único ponto de entrada evita executar o app duas vezes. -->
-  <script type="module" src="js/admin.js?v=commit-final-visual-sync-20261202"></script>
+  <script type="module" src="js/admin.js?v=hotfix-init-20261202-01"></script>
 </head>
 <body>
   <div class="app-shell">
@@ -82,7 +82,7 @@
 
   <section id="print-field-sheet" aria-label="Programação de pregação para impressão" hidden></section>
   <div id="admin-feedback" class="admin-feedback" role="status" aria-live="polite" hidden></div>
-  <dialog id="admin-dialog class="modal" aria-hidden="true">
+  <dialog id="admin-dialog" class="modal" aria-hidden="true">
     <div class="admin-sticky-header"><div class="modal-header"><div><p class="eyebrow">ACESSO RESTRITO</p><h2>Área do Responsável</h2></div><button class="icon-button" id="close-admin" type="button" aria-label="Fechar"><i class="fa-solid fa-xmark"></i></button></div><div id="admin-panel-header" hidden><div class="admin-welcome"><h3 id="admin-congregation-name"></h3><p class="muted">Gerencie as abas e a programação publicada.</p></div><nav class="admin-nav" aria-label="Seções administrativas"><button type="button" class="admin-nav-button active" data-admin-section="programacao">Programação</button><button type="button" class="admin-nav-button" data-admin-section="configuracoes">Configurações</button><button type="button" class="admin-nav-button" data-admin-section="publicadores">Publicadores e Aptidões</button></nav></div></div>
     <form id="admin-login-form" class="form-stack">
       <label for="admin-code">Código da congregação</label><input id="admin-code" name="codigo" required autocomplete="username" placeholder="Código de acesso">

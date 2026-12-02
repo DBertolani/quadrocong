@@ -1,4 +1,4 @@
-import "./app.js?v=ux-locais-checklist-seletores-integrantes-20261201-r2";
+import "./app.js?v=pdf-a4-tabular-20261202-a";
 const $=s=>document.querySelector(s), app=()=>window.QuadroCong;
 let adminPin="",adminCode="",importerReady=false,publishers=[],fieldGroups=[],fieldTimeRows=[],fieldGeneration=[];
 const esc=v=>app().escapeHtml(v);
@@ -65,7 +65,7 @@ async function login(e){
  e.preventDefault();clear("#login-error");adminCode=$("#admin-code").value.trim().toLowerCase();adminPin=$("#admin-pin").value;
  try{const r=await rpc("quadrocong_autenticar_admin",{p_codigo:adminCode,p_pin:adminPin});const a=Array.isArray(r)?r[0]:r;if(!a?.autenticado)throw new Error("Código ou PIN inválido.");
  $("#admin-login-form").hidden=true;$("#admin-panel").hidden=false;$("#admin-panel-header").hidden=false;$("#admin-congregation-name").textContent=a.nome;app().setEditorMenuState(true);app().congregation.abas_ativas=a.abas_ativas||{};renderTabs();
- $("#admin-category").innerHTML=Object.keys(app().categories).map(k=>'<option value="'+k+'">'+esc(k==="campo"?"Pregação":app().categories[k])+'</option>').join("");$("#admin-field-subcategory").hidden=category()!=="campo";await app().reload();await loadFieldGroups();await loadPublishers();loadCongregationConfig();renderItems();if(!importerReady){const mod=await import("./importer.js?v=ux-locais-checklist-seletores-integrantes-20261201-r2");mod.initImporter({rpc,getCredentials:()=>({codigo:adminCode,pin:adminPin}),getCategory:category,app,getPublishers:()=>publishers,aptitudeFor,feedback});importerReady=true;}else window.dispatchEvent(new CustomEvent("quadrocong:publishers-updated"));showSection(window.QuadroCongRequestedSection||"programacao");window.QuadroCongRequestedSection="programacao";
+ $("#admin-category").innerHTML=Object.keys(app().categories).map(k=>'<option value="'+k+'">'+esc(k==="campo"?"Pregação":app().categories[k])+'</option>').join("");$("#admin-field-subcategory").hidden=category()!=="campo";await app().reload();await loadFieldGroups();await loadPublishers();loadCongregationConfig();renderItems();if(!importerReady){const mod=await import("./importer.js?v=pdf-a4-tabular-20261202-a");mod.initImporter({rpc,getCredentials:()=>({codigo:adminCode,pin:adminPin}),getCategory:category,app,getPublishers:()=>publishers,aptitudeFor,feedback});importerReady=true;}else window.dispatchEvent(new CustomEvent("quadrocong:publishers-updated"));showSection(window.QuadroCongRequestedSection||"programacao");window.QuadroCongRequestedSection="programacao";
  }catch(e){error("#login-error",e.message||"Falha ao autenticar.");}
 }
 async function saveTabs(){await runSave($("#save-tabs"),"#tabs-error","Abas visíveis salvas com sucesso!",async()=>{const a={};$("#tab-settings").querySelectorAll("[data-tab]").forEach(x=>a[x.dataset.tab]=x.checked);const result=await rpc("quadrocong_atualizar_abas",{p_codigo:adminCode,p_pin:adminPin,p_abas:a});if(result===false||(result&&typeof result==="object"&&(result.success===false||result.sucesso===false||result.ok===false||result.erro)))throw new Error(result?.erro||"O servidor não confirmou a atualização.");const persisted=await app().reloadCongregation();if(!persisted)throw new Error("Não foi possível confirmar a configuração persistida.");const active=persisted.abas_ativas||{};for(const k of ["campo","testemunho_publico","grupos_campo"])if(typeof a[k]!=="boolean"||active[k]!==a[k])throw new Error("A aba "+k+" não foi persistida com o valor solicitado.");renderTabs();app().renderTabs();});}
@@ -244,9 +244,53 @@ $("#cancel-field-group").addEventListener("click",closeAdminAccordions);
 $("#field-group-form").addEventListener("submit",saveFieldGroup);$("#field-group-members-summary").addEventListener("click",e=>{const rem=e.target.closest("[data-group-member-remove]"),add=e.target.closest("[data-group-member-add]");if(rem){groupMemberIds.delete(String(rem.dataset.groupMemberRemove));renderGroupMemberEditor();}if(add){const s=$("#field-group-add-member");if(s?.value){groupMemberIds.add(String(s.value));renderGroupMemberEditor();}}});$("#field-group-locations").addEventListener("click",e=>{const add=e.target.closest("[data-add-group-location]"),rem=e.target.closest("[data-remove-group-location]");if(!add&&!rem)return;let vals=readLocationsEditor($("#field-group-locations"),"group");if(add)vals.push("");else vals.splice(Number(rem.dataset.locationIndex),1);$("#field-group-locations").innerHTML=renderLocationsEditor(vals,"group",0);});
 $("#field-groups-list").addEventListener("click",async e=>{const edit=e.target.closest("[data-group-edit]"),del=e.target.closest("[data-group-delete]");if(edit){const row=edit.closest("[data-admin-group]");openFieldGroupForm(fieldGroups.find(g=>String(g.id)===edit.dataset.groupEdit),row.querySelector(".admin-inline-slot"));}if(del&&confirm("Excluir este grupo? Os publicadores permanecerão cadastrados, sem grupo.")){closeAdminAccordions();await runSave(del,"#field-group-error","Grupo excluído com sucesso!",async()=>{await rpc("quadrocong_excluir_grupo_campo",{p_codigo_acesso:adminCode,p_pin:adminPin,p_id:del.dataset.groupDelete});await loadFieldGroups();await app().reloadFieldGroups();await loadPublishers();await loadCongregationConfig();window.dispatchEvent(new CustomEvent("quadrocong:publishers-updated"));});}});
 
+
+function printFieldSchedule(){
+ const month=$("#admin-items-month")?.value||"";
+ if(!/^\d{4}-\d{2}$/.test(month)){feedback("Selecione um mês e ano válidos no filtro da programação.","warning",4500);return;}
+ const items=(app().items||[]).filter(item=>{
+  if(item.categoria!=="campo"||String(item.data_evento||"").slice(0,7)!==month)return false;
+  const details=item.detalhes||{};
+  return details.tipo_campo!=="testemunho_publico"&&details.tipo_campo!=="carrinho"&&details.subcategoria!=="testemunho_publico";
+ }).sort((a,b)=>String(a.data_evento||"").localeCompare(String(b.data_evento||""))||String(a.hora_evento||"").localeCompare(String(b.hora_evento||"")));
+ if(!items.length){feedback("Não há saídas de campo para imprimir no mês selecionado.","warning",4500);return;}
+ if(items.length>28)feedback("A lista tem "+items.length+" linhas e pode exigir ajuste de escala na janela de impressão.","warning",6000);
+ const [year,monthNumber]=month.split("-").map(Number);
+ const monthName=new Date(year,monthNumber-1,1,12).toLocaleDateString("pt-BR",{month:"long"});
+ const titleMonth=monthName.charAt(0).toLocaleUpperCase("pt-BR")+monthName.slice(1);
+ const congregation=app().congregation?.nome||$("#admin-congregation-name")?.textContent||"";
+ const rows=[];
+ let lastMonday="",weekIndex=-1;
+ for(const item of items){
+  const [y,m,d]=String(item.data_evento).slice(0,10).split("-").map(Number);
+  const date=new Date(y,m-1,d,12);
+  const monday=new Date(date);monday.setDate(date.getDate()-((date.getDay()+6)%7));
+  const mondayKey=monday.getFullYear()+"-"+String(monday.getMonth()+1).padStart(2,"0")+"-"+String(monday.getDate()).padStart(2,"0");
+  if(mondayKey!==lastMonday){weekIndex++;lastMonday=mondayKey;}
+  const details=item.detalhes||{};
+  const dayName=date.toLocaleDateString("pt-BR",{weekday:"long"});
+  const dayText=dayName+", "+String(d).padStart(2,"0")+"/"+date.toLocaleDateString("pt-BR",{month:"long"});
+  let hour=String(item.hora_evento||"").trim();
+  if(hour&&!/h$/i.test(hour))hour=hour.replace(/:?(\d{2})$/,":$1")+"h";
+  const leader=details.dirigente||"";
+  const locations=Array.isArray(details.locais_saida)?details.locais_saida.join(" / "):"";
+  const place=String(details.local_saida||locations).toLocaleUpperCase("pt-BR");
+  let observation=String(item.observacao||"").trim();
+  const group=String(details.grupo_campo_nome||"").trim();
+  if(group&&!/^GRUPO\b/i.test(observation))observation="GRUPO "+group.toLocaleUpperCase("pt-BR")+" - "+observation;
+  const campaign=String(details.campanha?.nome||"").trim();
+  if(campaign&&!observation.toLocaleLowerCase("pt-BR").includes(campaign.toLocaleLowerCase("pt-BR")))observation+=(observation?" · ":"")+campaign;
+  rows.push('<tr class="'+(weekIndex%2?"week-alt":"")+'"><td>'+esc(dayText)+'</td><td>'+esc(hour)+'</td><td>'+esc(leader)+'</td><td>'+esc(place)+'</td><td>'+esc(observation)+'</td></tr>');
+ }
+ const sheet=$("#print-field-sheet");
+ sheet.innerHTML='<p class="print-sheet-congregation">'+esc(congregation)+'</p><h1>PROGRAMAÇÃO PREGAÇÃO - '+esc(titleMonth)+"/"+year+'</h1><table><thead><tr><th>Dia</th><th>Hora</th><th>Dirigente</th><th>Local</th><th>Observação</th></tr></thead><tbody>'+rows.join("")+'</tbody></table>';
+ window.setTimeout(()=>window.print(),120);
+}
+
 function suggestedGeneratorMonth(){const filter=$("#admin-items-month"),filtered=filter?.dataset.userChanged==="true"?filter.value:"";if(/^\d{4}-\d{2}$/.test(filtered||""))return filtered;const now=new Date();if(now.getDate()>=25)now.setMonth(now.getMonth()+1);return now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0");}
 function refreshGeneratorMonth(force=false){const value=$("#field-generator-month").value;if(!/^\d{4}-\d{2}$/.test(value))return;const [y,m]=value.split("-").map(Number);if(!y||m<1||m>12)return;const panel=$("#field-generator");const previous=panel.dataset.renderedMonth||"";if(!force&&previous===value)return;panel.dataset.renderedMonth=value;renderHolidayAlerts(y,m);renderSpecialWeekOptions(y,m);if(fieldGeneration.length||$("#field-generator-preview").children.length){fieldGeneration=[];$("#field-generator-preview").innerHTML="";$("#save-field-generation").hidden=true;$("#field-generator-error").hidden=true;$("#field-generator-preview").dataset.stale="true";$("#field-generator-preview").innerHTML='<p class="muted">O mês foi alterado. Clique em “Montar prévia” para gerar a programação do novo período.</p>';}}
 function shiftGeneratorMonth(delta){const input=$("#field-generator-month");if(!input.value)return;const [y,m]=input.value.split("-").map(Number),d=new Date(y,m-1+delta,1,12);input.value=d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0");refreshGeneratorMonth(true);}
+$("#print-field-button").addEventListener("click",printFieldSchedule);
 $("#toggle-field-generator").addEventListener("click",()=>{const panel=$("#field-generator");panel.hidden=!panel.hidden;if(!panel.hidden){$("#field-generator-month").value=suggestedGeneratorMonth();panel.dataset.renderedMonth="";refreshGeneratorMonth(true);}});
 $("#close-field-generator").addEventListener("click",()=>$("#field-generator").hidden=true);
 $("#field-generator-month").addEventListener("input",()=>refreshGeneratorMonth());

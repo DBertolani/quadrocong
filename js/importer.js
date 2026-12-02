@@ -797,6 +797,51 @@ function parseWitnessPublicRows(rows,year){
  }
  return out;
 }
+
+function parseFieldTabular(rows,year){
+ const normalize=normOCR;
+ const headerIndex=rows.findIndex(row=>{
+  const headers=row.map(normalize);
+  const hasDate=headers.some(x=>["data","dia","datadia","dataevento","datadoevento"].includes(x)||x.startsWith("datado"));
+  return hasDate&&headers.some(x=>x==="hora"||x.startsWith("hora"))&&headers.some(x=>x.includes("dirigente"));
+ });
+ if(headerIndex<0)return [];
+ const headers=rows[headerIndex].map(normalize);
+ const find=(...terms)=>headers.findIndex(value=>terms.some(term=>value===term||value.includes(term)));
+ const columns={
+  date:find("data","dia","datadia","dataevento","datadoevento"),
+  time:find("hora"),
+  leader:find("dirigente"),
+  place:find("local"),
+  group:find("grupo"),
+  note:find("observacao")
+ };
+ if(columns.date<0||columns.time<0||columns.leader<0)return [];
+ const output=[];
+ for(const row of rows.slice(headerIndex+1)){
+  const raw=String(row[columns.date]??"").trim();
+  const direct=dateISO(raw);
+  const date=validISODate(direct)?direct:monthDate(raw,year);
+  if(!date)continue;
+  const value=index=>index>=0?String(row[index]??"").trim():"";
+  const hora=value(columns.time).replace(/\s+/g,"");
+  const dirigente=value(columns.leader);
+  const local=value(columns.place);
+  let observacao=value(columns.note);
+  let grupo=value(columns.group);
+  const groupPrefix=observacao.match(/^\s*GRUPO\s+(.+?)\s*[-—]\s*/i);
+  if(groupPrefix){if(!grupo)grupo=groupPrefix[1].trim();observacao=observacao.slice(groupPrefix[0].length).trim();}
+  const detalhes={tipo_campo:"campo"};
+  if(dirigente)detalhes.dirigente=dirigente;
+  if(local)detalhes.local_saida=local;
+  if(grupo)detalhes.grupo_campo_nome=grupo;
+  if(observacao)detalhes.observacao=observacao;
+  if(!hora&&!dirigente&&!local&&!grupo&&!observacao)continue;
+  output.push({data_evento:date,hora_evento:hora,titulo:"",detalhes,observacao});
+ }
+ return output;
+}
+
 function parseFieldHybrid(rows,year){
  const out=[],dates=[];
  rows.forEach((r,ri)=>r.forEach((cell,c)=>{const iso=monthDate(cell,year);if(iso)dates.push({r:ri,c,iso});}));
@@ -834,7 +879,7 @@ function parseFieldHybrid(rows,year){
  }
  return out;
 }
-function parseSelectedSheet(wb,i){const name=wb.SheetNames[i],sheet=wb.Sheets[name],rows=XLSX.utils.sheet_to_json(sheet,{header:1,defval:"",raw:false}),year=inferredYear(wb,name);if(cat()==="campo"){const witness=parseWitnessPublicRows(rows,year);if(witness.length)return witness;const p=parseFieldHybrid(rows,year);if(p.length)return p;}if(cat()==="fim_de_semana"){const p=parseSpeakerArrangement(rows,year);if(p.length)return p;}return XLSX.utils.sheet_to_json(sheet,{defval:""}).map(normalize);}
+function parseSelectedSheet(wb,i){const name=wb.SheetNames[i],sheet=wb.Sheets[name],rows=XLSX.utils.sheet_to_json(sheet,{header:1,defval:"",raw:false}),year=inferredYear(wb,name);if(cat()==="campo"){const witness=parseWitnessPublicRows(rows,year);if(witness.length)return witness;const tabular=parseFieldTabular(rows,year);if(tabular.length)return tabular;const p=parseFieldHybrid(rows,year);if(p.length)return p;}if(cat()==="fim_de_semana"){const p=parseSpeakerArrangement(rows,year);if(p.length)return p;}return XLSX.utils.sheet_to_json(sheet,{defval:""}).map(normalize);}
 function prepareWorkbook(wb,gid,source){pendingWorkbook=wb;pendingPreferredGid=gid==null?null:String(gid);const s=$("#source-sheet-select"),picker=$("#sheet-picker");s.innerHTML="";wb.SheetNames.forEach((name,i)=>{const meta=wb.Workbook?.Sheets?.[i]||{},o=document.createElement("option");o.value=String(i);o.textContent=name+(meta.Hidden?" (oculta)":"");o.dataset.gid=String(meta.sheetId??"");s.append(o);});const preferred=pendingPreferredGid===null?-1:wb.SheetNames.findIndex((_,i)=>String(wb.Workbook?.Sheets?.[i]?.sheetId??"")===pendingPreferredGid);s.value=String(preferred>=0?preferred:0);picker.hidden=false;$("#google-sheet-help").textContent=source+" carregado: "+wb.SheetNames.length+" aba(s). Selecione a aba e gere a prévia.";}
 function loadSelectedSheet(){if(!pendingWorkbook)return fail("Carregue primeiro um arquivo ou link do Google Sheets.");const i=Number($("#source-sheet-select").value),name=pendingWorkbook.SheetNames[i];if(!name)return fail("Selecione uma aba válida.");const p=parseSelectedSheet(pendingWorkbook,i);if(!p.length)throw Error("A aba “"+name+"” não contém registros reconhecíveis.");showRows(p);$("#google-sheet-help").textContent="Prévia gerada da aba “"+name+"”. Revise os selos antes de publicar.";}
 

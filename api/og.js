@@ -1,8 +1,8 @@
 const fs = require("fs");
 const path = require("path");
-const SUPABASE_URL = "https://ywybqrunxreaencndztg.supabase.co";
-const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inl3eWJxcnVueHJlYWVuY25kenRnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5MzA3ODcsImV4cCI6MjExMDUwNjc4N30.8rW5hp3Bq0CYJYXumScURkdkZyQU7INzbRta8u2lF9w";
-const OG_IMAGE = "https://cong.deab.com.br/og-image.png?v=20261202b";
+const SUPABASE_URL = process.env.SUPABASE_URL || "https://ywybqrunxreaencndztg.supabase.co";
+const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Inl3eWJxcnVueHJlYWVuY25kenRnIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTQ5MzA3ODcsImV4cCI6MjExMDUwNjc4N30.8rW5hp3Bq0CYJYXumScURkdkZyQU7INzbRta8u2lF9w";
+const OG_IMAGE = "https://cong.deab.com.br/og-image.png?v=20261202d";
 const ABA_LABELS = {
   mwb: "MWB",
   pregacao: "Pregação",

@@ -57,6 +57,10 @@
       "destination": "/api/$1"
     },
     {
+      "source": "/og-image.png",
+      "destination": "/api/og-image"
+    },
+    {
       "source": "/:codigo([a-zA-Z0-9_-]+)",
       "destination": "/api/og?codigo=:codigo"
     },

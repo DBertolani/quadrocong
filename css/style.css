@@ -690,3 +690,21 @@ button:disabled{opacity:.65;cursor:wait}
  #field-special-weeks{padding:10px}
  #field-special-weeks .settings-field-heading{align-items:flex-start;flex-wrap:wrap}
 }
+
+/* C2 — cartões escaneáveis de Pregação e Partes Mecânicas */
+.field-groups{display:grid;gap:20px}.field-group{min-width:0}.field-day-group{margin-top:12px}
+.field-day-heading{margin:0 0 9px;padding:8px 11px;border-left:3px solid var(--petrol);border-radius:0 7px 7px 0;background:#edf3f5;color:#355966;font-size:.7rem;font-weight:850;letter-spacing:.55px}
+.field-day-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px}
+.field-scan-card{padding:12px 13px;display:grid;gap:10px}.field-card-top{display:flex;align-items:flex-start;gap:8px;justify-content:space-between}
+.field-card-pills{display:flex;align-items:center;gap:6px;flex-wrap:wrap;min-width:0}
+.field-modality,.field-meta-pill{display:inline-flex;align-items:center;gap:4px;padding:5px 8px;border-radius:999px;background:#f0f4f5;color:#465d67;font-size:.65rem;font-weight:750;line-height:1.2}
+.field-modality{background:#e6f1eb;color:#286348}.field-scan-card .campaign-badge{margin:0;padding:5px 8px;font-size:.63rem}
+.field-place-pill{text-transform:uppercase;letter-spacing:.2px}.field-share-button{flex:0 0 30px;width:30px;height:30px;display:grid;place-items:center;border:0;border-radius:50%;background:#e9f5ee;color:#21834f;font-size:1rem;cursor:pointer}
+.field-card-observation{padding:8px 10px;border-left:3px solid #5a9a78;border-radius:0 6px 6px 0;background:#f4f8f5;color:#4c5e54;font-size:.72rem;line-height:1.45;overflow-wrap:anywhere}
+.field-witness-turns{display:grid;gap:5px}.field-witness-turns>div{display:flex;gap:8px;font-size:.7rem;color:#52636b}.field-witness-turns strong{min-width:58px;color:#355966}
+.mechanical-list-card{padding:0;overflow:hidden}.mechanical-band{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 15px;background:#eaf2f4;color:#315b68}
+.mechanical-band strong{font-size:.8rem;font-weight:850}.mechanical-band span{font-size:.75rem;font-weight:800;white-space:nowrap}
+.mechanical-lines{padding:5px 14px}.mechanical-line{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 1px;border-bottom:1px solid #edf1f3}
+.mechanical-line:last-child{border-bottom:0}.mechanical-role{font-size:.73rem;font-weight:700;color:#536875;min-width:0}
+.mechanical-assignee{max-width:58%;padding:5px 9px;border-radius:999px;background:#edf3f5;color:#294d5b;font-size:.7rem;text-align:right;overflow-wrap:anywhere}
+@media(max-width:640px){.field-day-grid{grid-template-columns:minmax(0,1fr)}.field-card-pills{gap:5px}.mechanical-band{padding:11px 13px}.mechanical-lines{padding:4px 12px}}

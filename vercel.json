@@ -3,6 +3,19 @@
   "trailingSlash": false,
   "headers": [
     {
+      "source": "/og-image.png",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=86400"
+        },
+        {
+          "key": "Cross-Origin-Resource-Policy",
+          "value": "cross-origin"
+        }
+      ]
+    },
+    {
       "source": "/js/(.*)",
       "headers": [
         {
@@ -40,20 +53,29 @@
   ],
   "rewrites": [
     {
-      "source": "/:codigo([^/.]+)/:aba([^/.]+)/:subaba([^/.]+)",
-      "destination": "/api/og?codigo=:codigo&aba=:aba&subaba=:subaba"
+      "source": "/api/(.*)",
+      "destination": "/api/$1"
     },
     {
-      "source": "/:codigo([^/.]+)/:aba([^/.]+)",
+      "source": "/:codigo([a-zA-Z0-9_-]+)",
+      "destination": "/api/og?codigo=:codigo"
+    },
+    {
+      "source": "/:codigo([a-zA-Z0-9_-]+)/:aba([a-zA-Z0-9_-]+)",
       "destination": "/api/og?codigo=:codigo&aba=:aba"
     },
     {
-      "source": "/:codigo([^/.]+)",
-      "destination": "/api/og?codigo=:codigo"
+      "source": "/:codigo([a-zA-Z0-9_-]+)/:aba([a-zA-Z0-9_-]+)/:subaba([a-zA-Z0-9_-]+)",
+      "destination": "/api/og?codigo=:codigo&aba=:aba&subaba=:subaba"
     },
     {
       "source": "/(.*)",
       "destination": "/index.html"
     }
-  ]
+  ],
+  "functions": {
+    "api/og.js": {
+      "includeFiles": "index.html"
+    }
+  }
 }

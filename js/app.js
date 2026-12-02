@@ -389,6 +389,7 @@ function renderTabs(){
  ].map(g=>({...g,categories:g.id==="pregacao"?g.categories:g.categories.filter(k=>enabled[k]===true)})).filter(g=>g.categories.length);
  if(!groups.some(g=>g.id===activeGroup))activeGroup=groups[0]?.id||null;
  const current=groups.find(g=>g.id===activeGroup);
+ if(congregation?.nome)document.title=congregation.nome+" · QuadroCong";
  if(current){
   if(activeGroup==="pregacao"){activeCategory="campo";const allowed=current.sub.filter(([key])=>key==="campo"?enabled.campo===true:key==="testemunho_publico"?enabled.testemunho_publico===true:enabled.grupos_campo===true).map(([key])=>key);if(!allowed.includes(activeSubcategory))activeSubcategory=allowed[0];}
   else if(activeGroup==="fim"){
@@ -417,6 +418,7 @@ async function openCongregation(code){
  if(!supabase){showEntry();notify("Configure URL e chave anon do Supabase em js/config.js.");return;}
  loading(true);$("#entry-screen").hidden=true;
  try{const r=await withTimeout(supabase.rpc("quadrocong_obter_publica",{p_codigo:code}),"A consulta da congregação");if(r.error)throw r.error;congregation=Array.isArray(r.data)?r.data[0]:r.data;state.congregacao=congregation;if(!congregation){showEntry();notify("Código não encontrado ou congregação inativa.");return;}
+ document.title=congregation.nome+" · QuadroCong";
  localStorage.setItem("quadrocong_codigo",congregation.codigo_acesso);$("#admin-code").value=congregation.codigo_acesso;await loadFieldGroups();applyRouteState(initialRoute);try{const cfg=await withTimeout(supabase.rpc("quadrocong_obter_config_horarios",{p_codigo_acesso:congregation.codigo_acesso}),"As configurações da congregação");if(!cfg.error&&cfg.data){congregationConfig={...congregationConfig,...cfg.data};state.configuracoes=congregationConfig;render();}}catch(e){console.warn("Configurações padrão indisponíveis; usando valores locais.",e);}$("#congregation-name").textContent=congregation.nome;$("#congregation-location").textContent=congregation.cidade_uf||"";$("#public-screen").hidden=false;await loadItems();syncShareableUrl();
  }catch(e){showEntry();notify(e.message||"Não foi possível carregar a programação.");}finally{loading(false);}
 }
